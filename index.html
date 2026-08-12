@@ -1,0 +1,2479 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aequitas AI Governance & Compliance Platform</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Alpine.js for reactivity -->
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;850&family=JetBrains+Mono&display=swap');
+        
+        [x-cloak] { display: none !important; }
+
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.8);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(226, 232, 240, 0.8);
+        }
+
+        .dark .glass-panel {
+            background: rgba(15, 23, 42, 0.8);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(51, 65, 85, 0.5);
+        }
+
+        .sidebar-item-active {
+            background: #f0f4ff;
+            color: #4f46e5;
+            box-shadow: inset 4px 0 0 #4f46e5;
+        }
+
+        .dark .sidebar-item-active {
+            background: #1e1b4b;
+            color: #818cf8;
+            box-shadow: inset 4px 0 0 #818cf8;
+        }
+
+        .animate-fade-in {
+            animation: fadeIn 0.4s ease-out forwards;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        .dark ::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 10px;
+        }
+        .dark ::-webkit-scrollbar-thumb {
+            background: #334155;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+
+        /* Print styles for A4 Cert */
+        @media print {
+            body * {
+                visibility: hidden;
+            }
+            #printable-certificate, #printable-certificate * {
+                visibility: visible;
+            }
+            #printable-certificate {
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100%;
+                background: white !important;
+                color: black !important;
+                box-shadow: none !important;
+                border: none !important;
+            }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 antialiased transition-colors duration-200" x-data="auditApp()" x-init="init()">
+    
+    <!-- ================= AUTHENTICATION GATE (Requirement 7) ================= -->
+    <div x-show="!isLogged" class="fixed inset-0 bg-gradient-to-br from-indigo-950 via-slate-900 to-slate-950 z-50 flex items-center justify-center p-4" x-cloak>
+        <div class="glass-panel dark:bg-slate-900/40 p-8 rounded-3xl max-w-md w-full border border-slate-700/50 shadow-2xl relative overflow-hidden">
+            <div class="absolute top-0 right-0 w-40 h-40 bg-indigo-500/10 rounded-full blur-2xl"></div>
+            
+            <div class="text-center mb-8">
+                <div class="w-12 h-12 bg-indigo-600 rounded-2xl flex items-center justify-center mx-auto shadow-lg shadow-indigo-500/30 mb-4">
+                    <i data-lucide="shield" class="text-white w-7 h-7"></i>
+                </div>
+                <h2 class="text-2xl font-black text-white tracking-tight">Aequitas AI Governance</h2>
+                <p class="text-slate-400 text-xs mt-1.5">Enterprise Fair-Machine-Learning Compliance Platform</p>
+            </div>
+
+            <!-- Predefined Profiles for Fast Demo reviewer access -->
+            <div class="mb-6 bg-slate-800/50 border border-slate-700/50 rounded-2xl p-4">
+                <label class="text-[10px] uppercase tracking-wider font-bold text-slate-400 block mb-3 text-center">Fast Login (Preconfigured Accounts)</label>
+                <div class="grid grid-cols-2 gap-2">
+                    <button @click="fastLogin('CISO')" class="px-3 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-semibold tracking-wide transition">CISO Profile</button>
+                    <button @click="fastLogin('Data Scientist')" class="px-3 py-2 bg-slate-700 hover:bg-slate-650 text-slate-200 rounded-xl text-xs font-semibold tracking-wide transition">Data Scientist</button>
+                    <button @click="fastLogin('Compliance Officer')" class="px-3 py-2 bg-slate-700 hover:bg-slate-650 text-slate-200 rounded-xl text-xs font-semibold tracking-wide transition">Compliance Officer</button>
+                    <button @click="fastLogin('Auditor')" class="px-3 py-2 bg-slate-700 hover:bg-slate-650 text-slate-200 rounded-xl text-xs font-semibold tracking-wide transition">External Auditor</button>
+                </div>
+            </div>
+
+            <!-- Login Form -->
+            <div class="space-y-4">
+                <div>
+                    <label class="text-[10px] text-slate-400 uppercase tracking-widest font-bold block mb-1">Username / E-mail</label>
+                    <input type="text" x-model="loginUsername" placeholder="e.g. officer@aequitas.ai" class="w-full px-4 py-3 rounded-xl bg-slate-800/40 border border-slate-700 text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 text-xs">
+                </div>
+                <div>
+                    <label class="text-[10px] text-slate-400 uppercase tracking-widest font-bold block mb-1">Password</label>
+                    <input type="password" x-model="loginPassword" placeholder="••••••••••••" class="w-full px-4 py-3 rounded-xl bg-slate-800/40 border border-slate-700 text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 text-xs">
+                </div>
+                
+                <div class="flex items-center justify-between text-[11px] text-slate-400 pt-1">
+                    <label class="flex items-center gap-1.5 cursor-pointer">
+                        <input type="checkbox" checked class="rounded border-slate-700 bg-slate-800/50 text-indigo-600 focus:ring-0">
+                        <span>Remember role</span>
+                    </label>
+                    <a href="#" class="hover:text-indigo-400 transition" @click="alert('Simulated forgot password sent to registered governance email.')">Forgot Password?</a>
+                </div>
+
+                <button @click="submitLogin()" class="w-full py-3 bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white rounded-xl font-bold tracking-wider text-xs shadow-lg shadow-indigo-600/30 transition mt-2">
+                    Enter Platform
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= MAIN LAYOUT ================= -->
+    <div x-show="isLogged" x-cloak>
+        <!-- Sidebar -->
+        <aside class="fixed top-0 left-0 h-full w-64 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 z-50 hidden lg:flex flex-col">
+            <div class="p-6 flex items-center gap-3">
+                <div class="w-10 h-10 bg-indigo-600 rounded-xl flex items-center justify-center shadow-lg shadow-indigo-200 dark:shadow-none">
+                    <i data-lucide="shield" class="text-white w-6 h-6"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-lg leading-tight text-slate-900 dark:text-white">Aequitas</h1>
+                    <p class="text-[10px] text-slate-400 dark:text-slate-500 uppercase tracking-widest font-semibold">Bias Auditor v2.4</p>
+                </div>
+            </div>
+
+            <!-- Left Navigation Menu -->
+            <nav class="flex-1 px-4 py-4 space-y-1 overflow-y-auto">
+                <template x-for="item in menuItems" :key="item.id">
+                    <!-- Hide tabs based on roles (RBAC Integration Requirement 8) -->
+                    <button 
+                        x-show="isTabAccessible(item.id)"
+                        @click="setTab(item.id)"
+                        :class="activeTab === item.id ? 'sidebar-item-active text-indigo-700 dark:text-indigo-400' : 'text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800/50 hover:text-slate-700 dark:hover:text-slate-300'"
+                        class="w-full flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium transition-all duration-200"
+                    >
+                        <i :data-lucide="item.icon" class="w-5 h-5" :class="activeTab === item.id ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-400 dark:text-slate-500'"></i>
+                        <span x-text="item.label"></span>
+                    </button>
+                </template>
+            </nav>
+
+            <!-- User profile sidebar details -->
+            <div class="p-4 border-t border-slate-100 dark:border-slate-800">
+                <div class="flex items-center gap-3 p-2 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-xl cursor-pointer transition" @click="logout()">
+                    <img :src="authSession?.avatar" class="w-8 h-8 rounded-full border border-indigo-200 dark:border-indigo-800 shrink-0">
+                    <div class="flex-1 min-w-0">
+                        <p class="text-xs font-bold text-slate-900 dark:text-white truncate" x-text="authSession?.username"></p>
+                        <span class="text-[9px] font-mono text-slate-400 uppercase tracking-wider block" x-text="authSession?.role"></span>
+                    </div>
+                    <i data-lucide="log-out" class="w-4 h-4 text-slate-400"></i>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="lg:pl-64 min-h-screen pb-12">
+            <!-- Header -->
+            <header class="h-16 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 sticky top-0 z-40 px-8 flex items-center justify-between">
+                <div class="flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400">
+                    <span>Aequitas</span>
+                    <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                    <span class="text-slate-900 dark:text-white font-medium capitalize" x-text="activeTab.replace('-', ' ')"></span>
+                </div>
+                
+                <div class="flex items-center gap-4">
+                    <!-- Notifications Center bell (Requirement 10) -->
+                    <div class="relative" x-data="{ open: false }">
+                        <button @click="open = !open" class="p-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-350 rounded-lg transition relative">
+                            <i data-lucide="bell" class="w-4 h-4"></i>
+                            <span class="absolute top-0 right-0 w-2 h-2 bg-rose-500 rounded-full border border-white"></span>
+                        </button>
+                        <div x-show="open" @click.away="open = false" class="absolute right-0 mt-2 w-80 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-xl z-50 p-2 space-y-1.5" x-cloak>
+                            <div class="px-3 py-2 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                                <span class="text-[10px] uppercase font-bold tracking-widest text-slate-400">Compliance Notifications</span>
+                                <span class="text-[9px] text-indigo-500 cursor-pointer" @click="clearNotifications()">Clear</span>
+                            </div>
+                            <div class="max-h-60 overflow-y-auto space-y-1.5">
+                                <template x-for="notif in notifications" :key="notif.id">
+                                    <div class="p-2.5 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-700/50 transition border border-transparent hover:border-slate-100 dark:hover:border-slate-800 text-[11px] leading-snug">
+                                        <p class="font-medium text-slate-750 dark:text-slate-300" x-text="notif.message"></p>
+                                        <span class="text-[9px] text-slate-400 mt-1 block font-mono" x-text="notif.time"></span>
+                                    </div>
+                                </template>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Role Switcher (header) -->
+                    <div class="relative" x-data="{ open: false }">
+                        <button @click="open = !open" class="flex items-center gap-2 px-3 py-1.5 bg-slate-100 dark:bg-slate-800 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700 transition">
+                            <i data-lucide="user-cog" class="w-3.5 h-3.5 text-indigo-500"></i>
+                            <span>View: <strong class="text-slate-900 dark:text-white" x-text="authSession?.role"></strong></span>
+                            <i data-lucide="chevron-down" class="w-3 h-3 text-slate-400"></i>
+                        </button>
+                        <div x-show="open" @click.away="open = false" class="absolute right-0 mt-2 w-48 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-lg z-50 p-1.5" x-cloak>
+                            <template x-for="role in roles">
+                                <button @click="authSession.role = role; open = false; handleRoleChange()" class="w-full text-left px-3 py-2 rounded-lg text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-700/50 hover:text-slate-900 dark:hover:text-white transition flex items-center justify-between">
+                                    <span x-text="role"></span>
+                                    <i data-lucide="check" class="w-3.5 h-3.5 text-indigo-500" x-show="authSession?.role === role"></i>
+                                </button>
+                            </template>
+                        </div>
+                    </div>
+
+                    <!-- Dark Mode Toggle Button -->
+                    <button @click="toggleDarkMode()" class="p-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-lg transition" title="Toggle Dark Mode">
+                        <i :data-lucide="darkMode ? 'sun' : 'moon'" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </header>
+
+            <!-- ================= GOVERNANCE WORKFLOW PIPELINE (Requirement 15) ================= -->
+            <div class="px-8 pt-6">
+                <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 flex flex-col md:flex-row items-center justify-between gap-4">
+                    <span class="text-[10px] uppercase font-bold tracking-widest text-slate-400 shrink-0">Governance Pipeline</span>
+                    <div class="flex items-center gap-1 overflow-x-auto w-full md:w-auto scrollbar-none pb-2 md:pb-0">
+                        <div class="flex items-center gap-1.5">
+                            <span :class="currentStep >= 1 ? 'bg-indigo-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-400'" class="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold">1</span>
+                            <span class="text-xs font-bold" :class="currentStep >= 1 ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-400'">Ingestion</span>
+                        </div>
+                        <i data-lucide="chevron-right" class="w-3.5 h-3.5 text-slate-350"></i>
+                        <div class="flex items-center gap-1.5">
+                            <span :class="currentStep >= 2 ? 'bg-indigo-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-400'" class="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold">2</span>
+                            <span class="text-xs font-bold" :class="currentStep >= 2 ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-400'">Bias Audit</span>
+                        </div>
+                        <i data-lucide="chevron-right" class="w-3.5 h-3.5 text-slate-350"></i>
+                        <div class="flex items-center gap-1.5">
+                            <span :class="currentStep >= 3 ? 'bg-indigo-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-400'" class="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold">3</span>
+                            <span class="text-xs font-bold" :class="currentStep >= 3 ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-400'">Mitigate</span>
+                        </div>
+                        <i data-lucide="chevron-right" class="w-3.5 h-3.5 text-slate-350"></i>
+                        <div class="flex items-center gap-1.5">
+                            <span :class="currentStep >= 4 ? 'bg-indigo-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-400'" class="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold">4</span>
+                            <span class="text-xs font-bold" :class="currentStep >= 4 ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-400'">Explain</span>
+                        </div>
+                        <i data-lucide="chevron-right" class="w-3.5 h-3.5 text-slate-350"></i>
+                        <div class="flex items-center gap-1.5">
+                            <span :class="currentStep >= 5 ? 'bg-indigo-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-400'" class="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold">5</span>
+                            <span class="text-xs font-bold" :class="currentStep >= 5 ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-400'">Report</span>
+                        </div>
+                        <i data-lucide="chevron-right" class="w-3.5 h-3.5 text-slate-350"></i>
+                        <div class="flex items-center gap-1.5">
+                            <span :class="currentStep >= 6 ? 'bg-indigo-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-400'" class="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold">6</span>
+                            <span class="text-xs font-bold" :class="currentStep >= 6 ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-400'">Approval</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Role Focus Intelligence Banner -->
+            <div class="px-8 pt-4" x-show="currentRole" x-cloak>
+                <div class="bg-indigo-50/50 dark:bg-indigo-950/20 border border-indigo-100 dark:border-indigo-900/50 rounded-xl p-3 text-xs flex items-center gap-3 animate-fade-in">
+                    <i data-lucide="sparkles" class="w-4 h-4 text-indigo-600 dark:text-indigo-400"></i>
+                    <div>
+                        <span class="font-bold text-indigo-800 dark:text-indigo-300 uppercase tracking-wider text-[9px] mr-1.5" x-text="authSession?.role + ' focus area'"></span>
+                        <span class="text-slate-600 dark:text-slate-300" x-text="getRoleFocusMessage()"></span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="p-8 max-w-6xl mx-auto space-y-8">
+                
+                <!-- ================= EXECUTIVE DASHBOARD SECTION ================= -->
+                <div x-show="activeTab === 'dashboard'" class="animate-fade-in space-y-6" x-cloak>
+                    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                        <div>
+                            <h2 class="text-3xl font-extrabold text-slate-900 dark:text-white mb-1.5">Executive Dashboard</h2>
+                            <p class="text-sm text-slate-500 dark:text-slate-400">High-level compliance posture and audit indicators for Model <span class="font-mono text-indigo-600 dark:text-indigo-400 font-semibold">v2.4</span>.</p>
+                        </div>
+                        
+                        <!-- Approval Board Badge & Trigger (Requirement 16) -->
+                        <div class="flex items-center gap-3">
+                            <div class="px-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-sm flex items-center gap-2">
+                                <span class="text-[10px] uppercase font-bold text-slate-400">Status:</span>
+                                <span class="text-xs font-bold uppercase tracking-wider px-2 py-0.5 rounded-full" 
+                                      :class="approvalStatus === 'Approved' ? 'bg-emerald-100 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400' : (approvalStatus === 'Rejected' ? 'bg-rose-100 dark:bg-rose-950/50 text-rose-700 dark:text-rose-400' : 'bg-amber-100 dark:bg-amber-950/50 text-amber-700 dark:text-amber-400')"
+                                      x-text="approvalStatus"></span>
+                            </div>
+
+                            <!-- Approval Controls for specific roles -->
+                            <template x-if="['CISO', 'Auditor'].includes(authSession?.role)">
+                                <div class="flex items-center gap-1.5">
+                                    <button @click="approveAudit('Approved')" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold transition">Approve</button>
+                                    <button @click="approveAudit('Rejected')" class="px-3.5 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-semibold transition">Reject</button>
+                                </div>
+                            </template>
+                        </div>
+                    </div>
+
+                    <!-- Stats Counters Grid -->
+                    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                        <div class="p-5 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm relative overflow-hidden group">
+                            <div class="absolute right-0 top-0 w-24 h-24 bg-indigo-500/5 rounded-full -mr-8 -mt-8 group-hover:scale-110 transition"></div>
+                            <p class="text-xs text-slate-400 dark:text-slate-500 uppercase tracking-widest font-semibold mb-1">Models Audited</p>
+                            <h3 class="text-3xl font-bold text-slate-900 dark:text-white" x-text="dashboardStats?.modelsAudited || 12"></h3>
+                            <div class="mt-2 text-[10px] text-indigo-600 dark:text-indigo-400 flex items-center gap-1 font-semibold">
+                                <i data-lucide="check-circle-2" class="w-3 h-3"></i> Enterprise Repository Active
+                            </div>
+                        </div>
+                        
+                        <div class="p-5 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm relative overflow-hidden group">
+                            <div class="absolute right-0 top-0 w-24 h-24 bg-rose-500/5 rounded-full -mr-8 -mt-8 group-hover:scale-110 transition"></div>
+                            <p class="text-xs text-slate-400 dark:text-slate-500 uppercase tracking-widest font-semibold mb-1">High Risk Models</p>
+                            <h3 class="text-3xl font-bold text-rose-600 dark:text-rose-400" x-text="dashboardStats?.highRiskModels || 3"></h3>
+                            <div class="mt-2 text-[10px] text-rose-500 flex items-center gap-1 font-semibold animate-pulse">
+                                <i data-lucide="alert-octagon" class="w-3 h-3"></i> Mitigation Actions Pending
+                            </div>
+                        </div>
+
+                        <div class="p-5 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm relative overflow-hidden group">
+                            <div class="absolute right-0 top-0 w-24 h-24 bg-emerald-500/5 rounded-full -mr-8 -mt-8 group-hover:scale-110 transition"></div>
+                            <p class="text-xs text-slate-400 dark:text-slate-500 uppercase tracking-widest font-semibold mb-1">Compliance Score</p>
+                            <h3 class="text-3xl font-bold text-emerald-600 dark:text-emerald-400" x-text="(dashboardStats?.complianceScore || 92) + '%'"></h3>
+                            <div class="mt-2 text-[10px] text-emerald-600 dark:text-emerald-400 flex items-center gap-1 font-semibold">
+                                <i data-lucide="award" class="w-3 h-3"></i> SOC2 & GDPR Compliant
+                            </div>
+                        </div>
+
+                        <div class="p-5 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm relative overflow-hidden group">
+                            <div class="absolute right-0 top-0 w-24 h-24 bg-violet-500/5 rounded-full -mr-8 -mt-8 group-hover:scale-110 transition"></div>
+                            <p class="text-xs text-slate-400 dark:text-slate-500 uppercase tracking-widest font-semibold mb-1">Bias Reduction</p>
+                            <h3 class="text-3xl font-bold text-violet-600 dark:text-violet-400" x-text="(dashboardStats?.biasReductionAchieved || 84) + '%'"></h3>
+                            <div class="mt-2 text-[10px] text-violet-600 dark:text-violet-400 flex items-center gap-1 font-semibold">
+                                <i data-lucide="zap" class="w-3 h-3"></i> Adversarial Debiasing Applied
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- KPI Summary Cards -->
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        <div class="p-6 bg-gradient-to-br from-indigo-50 to-white dark:from-indigo-950/20 dark:to-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-sm">
+                            <div class="flex items-center justify-between mb-4">
+                                <h4 class="text-sm font-bold text-slate-700 dark:text-slate-300">Compliance alignment</h4>
+                                <span class="text-xs px-2.5 py-0.5 bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-400 rounded-full font-bold">92%</span>
+                            </div>
+                            <div class="space-y-2">
+                                <div class="h-2 w-full bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
+                                    <div class="h-full bg-indigo-600 dark:bg-indigo-400 rounded-full" style="width: 92%"></div>
+                                </div>
+                                <p class="text-[10px] text-slate-400 leading-tight">Meets regulatory benchmarks for EU AI Act, NIST RMF, SOC2, and GDPR standards.</p>
+                            </div>
+                        </div>
+
+                        <div class="p-6 bg-gradient-to-br from-emerald-50 to-white dark:from-emerald-950/20 dark:to-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-sm">
+                            <div class="flex items-center justify-between mb-4">
+                                <h4 class="text-sm font-bold text-slate-700 dark:text-slate-300">Audited Bias Score</h4>
+                                <span class="text-xs px-2.5 py-0.5 bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-400 rounded-full font-bold" x-text="biasData ? (mitigationData ? '0.12' : '0.72') : '0.72'"></span>
+                            </div>
+                            <div class="space-y-2">
+                                <div class="h-2 w-full bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
+                                    <div class="h-full bg-emerald-500 rounded-full transition-all duration-500" :style="'width: ' + (mitigationData ? '12%' : '72%')"></div>
+                                </div>
+                                <p class="text-[10px] text-slate-400 leading-tight" x-text="mitigationData ? 'Demographic bias is within acceptable tolerance levels.' : 'High bias levels detected in training samples.'"></p>
+                            </div>
+                        </div>
+
+                        <div class="p-6 bg-gradient-to-br from-teal-50 to-white dark:from-teal-950/20 dark:to-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-sm">
+                            <div class="flex items-center justify-between mb-4">
+                                <h4 class="text-sm font-bold text-slate-700 dark:text-slate-300">Audited Risk Level</h4>
+                                <span class="text-xs px-2.5 py-0.5 rounded-full font-bold uppercase tracking-wider" 
+                                      :class="mitigationData ? 'bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-400' : 'bg-rose-100 dark:bg-rose-900/50 text-rose-700 dark:text-rose-400'"
+                                      x-text="mitigationData ? 'LOW' : 'HIGH'"></span>
+                        </div>
+                        <div class="space-y-2">
+                            <div class="h-2 w-full bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
+                                <div class="h-full rounded-full transition-all duration-500" 
+                                     :class="mitigationData ? 'bg-emerald-500 w-[28%]' : 'bg-rose-500 w-[82%]'"></div>
+                            </div>
+                            <p class="text-[10px] text-slate-400 leading-tight" x-text="mitigationData ? 'Post-mitigation safeguards have deactivated model alerts.' : 'Active bias alerts triggered on Gender correlation proxying.'"></p>
+                        </div>
+                    </div>
+                    </div>
+
+                    <!-- Score Gauges & Log Lists -->
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        
+                        <!-- Left: Risk Score Gauge (Requirement 13) -->
+                        <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm p-6 flex flex-col justify-between">
+                            <div>
+                                <h4 class="font-bold text-slate-800 dark:text-slate-200 mb-1">Overall Risk Score</h4>
+                                <p class="text-xs text-slate-400 dark:text-slate-500">Aggregated governance and vulnerability rating.</p>
+                            </div>
+                            
+                            <div class="my-6 flex flex-col items-center">
+                                <div class="relative w-36 h-36 flex items-center justify-center">
+                                    <svg class="w-full h-full transform -rotate-90">
+                                        <circle cx="72" cy="72" r="60" stroke="#f1f5f9" class="dark:stroke-slate-800" stroke-width="12" fill="transparent"/>
+                                        <circle cx="72" cy="72" r="60" 
+                                                :stroke="riskScore > 70 ? '#f43f5e' : (riskScore > 30 ? '#f59e0b' : '#10b981')" 
+                                                stroke-width="12" 
+                                                fill="transparent" 
+                                                :stroke-dasharray="2 * Math.PI * 60"
+                                                :stroke-dashoffset="(2 * Math.PI * 60) * (1 - riskScore / 100)"
+                                                stroke-linecap="round"
+                                                class="transition-all duration-500"
+                                        />
+                                    </svg>
+                                    <div class="absolute inset-0 flex flex-col items-center justify-center">
+                                        <span class="text-4xl font-extrabold text-slate-900 dark:text-white" x-text="riskScore"></span>
+                                        <span class="text-[9px] font-bold uppercase tracking-wider text-slate-400">Score / 100</span>
+                                    </div>
+                                </div>
+
+                                <div class="flex items-center gap-1.5 text-xs font-semibold mt-4">
+                                    <span class="px-2 py-0.5 rounded" :class="riskScore <= 30 ? 'bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-400' : 'bg-slate-100 dark:bg-slate-800 text-slate-400'">Low</span>
+                                    <span class="px-2 py-0.5 rounded" :class="riskScore > 30 && riskScore <= 70 ? 'bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-400' : 'bg-slate-100 dark:bg-slate-800 text-slate-400'">Medium</span>
+                                    <span class="px-2 py-0.5 rounded" :class="riskScore > 70 ? 'bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-400' : 'bg-slate-100 dark:bg-slate-800 text-slate-400'">High</span>
+                                </div>
+                            </div>
+
+                            <div class="text-[10px] text-slate-400 dark:text-slate-500 border-t border-slate-100 dark:border-slate-800 pt-3 flex items-center justify-between">
+                                <span>Classification:</span>
+                                <span class="font-bold uppercase tracking-wider"
+                                      :class="riskScore > 70 ? 'text-rose-600 dark:text-rose-400' : (riskScore > 30 ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400')"
+                                      x-text="riskScore > 70 ? 'High Risk Violation' : (riskScore > 30 ? 'Medium Warning' : 'Post-Mitigation Safe')">
+                                </span>
+                            </div>
+                        </div>
+
+                        <!-- Right: Active Alert Listing -->
+                        <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm p-6 lg:col-span-2 flex flex-col justify-between">
+                            <div>
+                                <div class="flex items-center justify-between mb-4">
+                                    <div>
+                                        <h4 class="font-bold text-slate-800 dark:text-slate-200 mb-1">Active Compliance Alerts</h4>
+                                        <p class="text-xs text-slate-400 dark:text-slate-500">Live regulatory checks showing proxy correlations.</p>
+                                    </div>
+                                    <span class="px-2 py-0.5 bg-rose-100 dark:bg-rose-950/50 text-rose-700 dark:text-rose-400 text-xs font-bold rounded-full" x-text="alerts.length"></span>
+                                </div>
+
+                                <div class="space-y-3">
+                                    <template x-for="alert in alerts" :key="alert.id">
+                                        <div class="p-3.5 bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 rounded-xl flex items-start gap-3">
+                                            <div class="p-1 rounded-lg mt-0.5" 
+                                                 :class="alert.severity === 'high' ? 'bg-rose-100 text-rose-600' : (alert.severity === 'medium' ? 'bg-amber-100 text-amber-600' : 'bg-blue-100 text-blue-600')">
+                                                <i data-lucide="alert-circle" class="w-4 h-4"></i>
+                                            </div>
+                                            <div class="flex-1">
+                                                <div class="flex items-center justify-between">
+                                                    <span class="text-[10px] font-bold uppercase tracking-wider" 
+                                                          :class="alert.severity === 'high' ? 'text-rose-600 dark:text-rose-400' : (alert.severity === 'medium' ? 'text-amber-600 dark:text-amber-400' : 'text-blue-600 dark:text-blue-400')"
+                                                          x-text="alert.severity + ' severity'"></span>
+                                                    <span class="text-[9px] text-slate-400">System Trigger</span>
+                                                </div>
+                                                <p class="text-xs font-medium text-slate-700 dark:text-slate-300 mt-1" x-text="alert.message"></p>
+                                            </div>
+                                        </div>
+                                    </template>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Audit History Table -->
+                    <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+                        <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                            <div class="flex items-center gap-2">
+                                <i data-lucide="history" class="w-5 h-5 text-indigo-500"></i>
+                                <h4 class="font-bold text-slate-800 dark:text-slate-200">Compliance Audit History</h4>
+                            </div>
+                            <span class="text-xs text-slate-400 font-mono uppercase">Repository Records</span>
+                        </div>
+
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left text-xs border-collapse">
+                                <thead>
+                                    <tr class="bg-slate-50 dark:bg-slate-800/40 text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider border-b border-slate-100 dark:border-slate-800">
+                                        <th class="px-6 py-3">Audit Date</th>
+                                        <th class="px-6 py-3">Audited AI Model</th>
+                                        <th class="px-6 py-3">Method Type</th>
+                                        <th class="px-6 py-3">Vulnerability Score</th>
+                                        <th class="px-6 py-3">Result Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                                    <template x-for="rec in auditHistory" :key="rec.date + rec.modelName">
+                                        <tr class="hover:bg-slate-50/50 dark:hover:bg-slate-800/20 transition-colors">
+                                            <td class="px-6 py-4 font-mono text-slate-500 dark:text-slate-400" x-text="rec.date"></td>
+                                            <td class="px-6 py-4 font-semibold text-slate-800 dark:text-slate-200" x-text="rec.modelName"></td>
+                                            <td class="px-6 py-4 text-slate-500 dark:text-slate-400" x-text="rec.type"></td>
+                                            <td class="px-6 py-4 font-bold" x-text="rec.score"></td>
+                                            <td class="px-6 py-4">
+                                                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider"
+                                                      :class="rec.status === 'Pass' ? 'bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-400' : (rec.status === 'Warning' ? 'bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-400' : 'bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-400')"
+                                                      x-text="rec.status">
+                                                </span>
+                                            </td>
+                                        </tr>
+                                    </template>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ================= UPLOAD / INGESTION SECTION ================= -->
+                <div x-show="activeTab === 'upload'" class="animate-fade-in space-y-6" x-cloak>
+                    <div class="mb-6">
+                        <h2 class="text-3xl font-extrabold text-slate-900 dark:text-white mb-1.5">Data Ingestion Center</h2>
+                        <p class="text-sm text-slate-500 dark:text-slate-400">Ingest model training datasets. Our auditor extracts profiles, column types, and duplicate attributes.</p>
+                    </div>
+
+                    <!-- Dataset Library Selection (Requirement 20) -->
+                    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 space-y-4">
+                        <h3 class="text-sm font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2">
+                            <i data-lucide="library" class="w-4 h-4 text-indigo-500"></i>
+                            Select Demo Dataset Library
+                        </h3>
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <template x-for="libraryItem in demoDatasetLibrary" :key="libraryItem.id">
+                                <div @click="loadLibraryDataset(libraryItem)" class="p-4 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-indigo-500 dark:hover:border-indigo-600 hover:bg-slate-50 dark:hover:bg-slate-800/40 cursor-pointer transition flex flex-col justify-between gap-4">
+                                    <div>
+                                        <h4 class="font-extrabold text-slate-800 dark:text-white text-sm" x-text="libraryItem.name"></h4>
+                                        <p class="text-[10px] font-mono text-indigo-500 mt-1" x-text="libraryItem.task"></p>
+                                    </div>
+                                    <div class="flex items-center justify-between text-[10px] text-slate-400 border-t border-slate-100 dark:border-slate-800 pt-2">
+                                        <span x-text="libraryItem.profile.rows.toLocaleString() + ' records'"></span>
+                                        <span class="font-bold text-slate-500 dark:text-slate-350" x-text="'Protected: ' + libraryItem.profile.protectedAttributes.join(', ')"></span>
+                                    </div>
+                                </div>
+                            </template>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+                        
+                        <!-- Left: Ingestion details & Preview -->
+                        <div class="lg:col-span-2 space-y-6">
+                            <div class="bg-white dark:bg-slate-900 rounded-xl border-dashed border-2 border-indigo-200 dark:border-slate-700 bg-indigo-50/10 dark:bg-slate-900/20 p-12 text-center">
+                                <div class="w-16 h-16 bg-indigo-100 dark:bg-indigo-900/50 rounded-full flex items-center justify-center mx-auto mb-4">
+                                    <i data-lucide="upload" class="w-8 h-8 text-indigo-600 dark:text-indigo-400"></i>
+                                </div>
+                                <h3 class="text-xl font-bold text-slate-800 dark:text-slate-200 mb-2">Upload CSV Model Training Dataset</h3>
+                                <p class="text-slate-500 dark:text-slate-400 max-w-sm mx-auto mb-8 text-xs">Analyze CSV attributes before triggering automated model deployment. Drag and drop file or browse.</p>
+                                
+                                <button 
+                                    @click="handleUpload()"
+                                    :disabled="loading === 'uploading'"
+                                    class="px-8 py-3 bg-indigo-600 text-white rounded-xl font-semibold shadow-lg shadow-indigo-200 dark:shadow-none hover:bg-indigo-700 dark:hover:bg-indigo-500 transition-all disabled:opacity-50 flex items-center gap-2 mx-auto"
+                                >
+                                    <span x-text="loading === 'uploading' ? 'Analyzing Dataset Schema...' : 'Select Custom File'"></span>
+                                </button>
+                            </div>
+
+                            <!-- Success Alert and Dataset Summary Panel -->
+                            <div x-show="uploadSuccess" class="space-y-6 animate-fade-in" x-cloak>
+                                <div class="p-4 bg-emerald-50 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-900/50 rounded-xl flex items-center gap-3">
+                                    <i data-lucide="check-circle-2" class="text-emerald-500 w-6 h-6"></i>
+                                    <div>
+                                        <p class="font-bold text-emerald-800 dark:text-emerald-400 text-sm">Success: File Schema Parsed</p>
+                                        <p class="text-xs text-emerald-600 dark:text-emerald-500">Local isolation verification complete. Auto-detected attributes locked.</p>
+                                    </div>
+                                </div>
+
+                                <!-- Dataset Summary Panel (Requirement 3: rows, columns, duplicate, missing, auto-detection) -->
+                                <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+                                    <div class="px-5 py-3.5 border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30 flex items-center justify-between">
+                                        <h4 class="font-bold text-xs text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-2">
+                                            <i data-lucide="file-spreadsheet" class="w-4 h-4 text-indigo-500"></i>
+                                            Dataset Profile Summary
+                                        </h4>
+                                        <span class="text-[10px] text-slate-400 font-mono">Status: Ready to Audit</span>
+                                    </div>
+                                    <div class="p-6 grid grid-cols-1 md:grid-cols-2 gap-8">
+                                        <table class="w-full text-left text-xs border-collapse">
+                                            <thead>
+                                                <tr class="text-slate-400 font-bold uppercase tracking-wider border-b border-slate-100 dark:border-slate-800 pb-2">
+                                                    <th class="pb-2 w-1/2">Profile Metric</th>
+                                                    <th class="pb-2 w-1/2">Value</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                                                <tr class="hover:bg-slate-50/50 dark:hover:bg-slate-800/10">
+                                                    <td class="py-3 text-slate-600 dark:text-slate-300 font-medium">Sample Rows</td>
+                                                    <td class="py-3 font-mono font-bold" x-text="datasetProfile?.rows.toLocaleString()"></td>
+                                                </tr>
+                                                <tr class="hover:bg-slate-50/50 dark:hover:bg-slate-800/10">
+                                                    <td class="py-3 text-slate-600 dark:text-slate-300 font-medium">Dataset Columns</td>
+                                                    <td class="py-3 font-mono font-bold" x-text="datasetProfile?.columns"></td>
+                                                </tr>
+                                                <tr class="hover:bg-slate-50/50 dark:hover:bg-slate-800/10">
+                                                    <td class="py-3 text-slate-600 dark:text-slate-300 font-medium">Duplicate Records</td>
+                                                    <td class="py-3 font-mono font-bold text-rose-500" x-text="datasetProfile?.duplicates || '115'"></td>
+                                                </tr>
+                                                <tr class="hover:bg-slate-50/50 dark:hover:bg-slate-800/10">
+                                                    <td class="py-3 text-slate-600 dark:text-slate-300 font-medium">Missing Values</td>
+                                                    <td class="py-3 font-mono font-bold text-amber-500" x-text="datasetProfile?.missingValues"></td>
+                                                </tr>
+                                            </tbody>
+                                        </table>
+
+                                        <table class="w-full text-left text-xs border-collapse">
+                                            <thead>
+                                                <tr class="text-slate-400 font-bold uppercase tracking-wider border-b border-slate-100 dark:border-slate-800 pb-2">
+                                                    <th class="pb-2 w-1/2">Audit Target</th>
+                                                    <th class="pb-2 w-1/2">Detected Item</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                                                <tr class="hover:bg-slate-50/50 dark:hover:bg-slate-800/10">
+                                                    <td class="py-3 text-slate-600 dark:text-slate-300 font-medium">Auto-Detected Protected Attribute(s)</td>
+                                                    <td class="py-3">
+                                                        <div class="flex flex-wrap gap-1">
+                                                            <template x-for="attr in datasetProfile?.protectedAttributes">
+                                                                <span class="px-2 py-0.5 bg-rose-100 dark:bg-rose-950/50 text-rose-700 dark:text-rose-400 font-bold rounded font-mono" x-text="attr"></span>
+                                                            </template>
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                                <tr class="hover:bg-slate-50/50 dark:hover:bg-slate-800/10">
+                                                    <td class="py-3 text-slate-600 dark:text-slate-300 font-medium">Target Decision Variable</td>
+                                                    <td class="py-3 font-mono font-semibold text-slate-800 dark:text-slate-200" x-text="datasetProfile?.targetVariable"></td>
+                                                </tr>
+                                                <tr class="hover:bg-slate-50/50 dark:hover:bg-slate-800/10">
+                                                    <td class="py-3 text-slate-600 dark:text-slate-300 font-medium">Column Type Detection</td>
+                                                    <td class="py-3 font-mono text-[10px] font-semibold text-indigo-600 dark:text-indigo-400">18 Numeric / 6 Categorical</td>
+                                                </tr>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+
+                                <!-- Dataset Preview Table (Requirement 1: Dataset Preview Table) -->
+                                <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+                                    <div class="px-5 py-3.5 border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30 flex items-center justify-between">
+                                        <h4 class="font-bold text-xs text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-2">
+                                            <i data-lucide="table" class="w-4 h-4 text-indigo-500"></i>
+                                            Dataset Preview (First 5 Rows)
+                                        </h4>
+                                        <span class="text-[10px] text-slate-400 font-mono">Real-Time Schema</span>
+                                    </div>
+                                    <div class="overflow-x-auto">
+                                        <table class="w-full text-left text-xs border-collapse">
+                                            <thead>
+                                                <tr class="bg-slate-50/50 dark:bg-slate-800/30 text-slate-500 dark:text-slate-400 font-bold uppercase border-b border-slate-100 dark:border-slate-800">
+                                                    <template x-for="head in datasetPreview?.headers">
+                                                        <th class="px-5 py-3" x-text="head"></th>
+                                                    </template>
+                                                </tr>
+                                            </thead>
+                                            <tbody class="divide-y divide-slate-100 dark:divide-slate-800 font-mono text-[11px]">
+                                                <template x-for="row in datasetPreview?.rows">
+                                                    <tr class="hover:bg-slate-50/20 dark:hover:bg-slate-800/10">
+                                                        <template x-for="val in row">
+                                                            <td class="px-5 py-3 text-slate-700 dark:text-slate-350" x-text="val"></td>
+                                                        </template>
+                                                    </tr>
+                                                </template>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Right: AI Recommendations Engine Panel -->
+                        <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm p-6 space-y-4">
+                            <div class="flex items-center gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
+                                <i data-lucide="sparkles" class="w-5 h-5 text-indigo-500"></i>
+                                <h4 class="font-bold text-slate-800 dark:text-slate-200">AI Recommendations</h4>
+                            </div>
+
+                            <!-- Warnings block -->
+                            <div class="p-3.5 bg-rose-50 dark:bg-rose-950/20 border border-rose-100 dark:border-rose-900/50 rounded-lg text-xs flex items-start gap-2.5">
+                                <i data-lucide="alert-triangle" class="w-4 h-4 text-rose-600 dark:text-rose-400 mt-0.5 shrink-0"></i>
+                                <div>
+                                    <span class="font-bold text-rose-800 dark:text-rose-300">Vulnerability Alert:</span>
+                                    <p class="text-rose-600 dark:text-rose-400 mt-0.5">Auto-detected attributes show mutual correlation proxying with decisions.</p>
+                                </div>
+                            </div>
+
+                            <!-- Recommendations list -->
+                            <div class="space-y-3 pt-2">
+                                <p class="text-[10px] text-slate-400 dark:text-slate-500 font-bold uppercase tracking-wider">Recommended Actions</p>
+                                
+                                <template x-for="rec in recommendations" :key="rec.type">
+                                    <div class="p-3 bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-700/50 rounded-xl flex items-start justify-between gap-3 hover:border-slate-200 dark:hover:border-slate-600 transition">
+                                        <p class="text-xs text-slate-600 dark:text-slate-300 font-medium" x-text="rec.text"></p>
+                                        <button 
+                                            @click="applyRecommendation(rec)"
+                                            :class="rec.applied ? 'bg-emerald-500 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-300 dark:hover:bg-slate-600'"
+                                            class="px-2 py-1 rounded text-[10px] font-bold uppercase transition flex-shrink-0"
+                                            x-text="rec.applied ? 'Applied' : 'Apply'"
+                                        ></button>
+                                    </div>
+                                </template>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ================= BIAS ANALYSIS SECTION ================= -->
+                <div x-show="activeTab === 'analysis'" class="animate-fade-in space-y-6" x-cloak>
+                    <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6">
+                        <div>
+                            <h2 class="text-3xl font-extrabold text-slate-900 dark:text-white mb-1.5">Algorithmic Bias Analysis</h2>
+                            <p class="text-sm text-slate-500 dark:text-slate-400">Quantitative assessment of algorithmic fairness across sensitive demographic groups.</p>
+                        </div>
+                        
+                        <!-- Downloads buttons -->
+                        <div class="flex items-center gap-1.5">
+                            <span class="text-xs text-slate-400 mr-2 font-semibold">Download Audit:</span>
+                            <button @click="triggerDownload('csv')" class="px-3 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-xs font-semibold hover:border-indigo-400 dark:hover:border-indigo-700 transition">CSV</button>
+                            <button @click="triggerRawJsonDownload()" class="px-3 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-xs font-semibold hover:border-indigo-400 dark:hover:border-indigo-700 transition">JSON</button>
+                            <button @click="showPdfModal = true" class="px-3 py-1.5 bg-indigo-650 hover:bg-indigo-700 text-white rounded-lg text-xs font-semibold tracking-wide transition">PDF Cert</button>
+                        </div>
+                    </div>
+
+                    <!-- Actions Trigger -->
+                    <div x-show="!biasData" class="py-12 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 text-center">
+                        <button @click="handleAnalyze()" :disabled="loading === 'analyzing'" class="px-8 py-3 bg-indigo-600 text-white rounded-xl font-bold tracking-wide hover:bg-indigo-700 transition disabled:opacity-50">
+                            <span x-text="loading === 'analyzing' ? 'Processing Audit Run...' : 'Run Audit Run'"></span>
+                        </button>
+                    </div>
+
+                    <!-- Analysis panels container -->
+                    <div x-show="biasData" class="space-y-6 animate-fade-in" x-cloak>
+                        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                            
+                            <!-- Left: Representation Chart & Group visual comparisons -->
+                            <div class="lg:col-span-2 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden flex flex-col justify-between">
+                                <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center gap-2 bg-slate-50/50 dark:bg-slate-800/30">
+                                    <i data-lucide="bar-chart-3" class="w-5 h-5 text-indigo-600 dark:text-indigo-400"></i>
+                                    <h3 class="font-bold text-slate-800 dark:text-slate-200">Group Bias Disparity Details</h3>
+                                </div>
+                                
+                                <div class="p-6 grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
+                                    <div class="h-[200px] w-full">
+                                        <canvas id="representationChart"></canvas>
+                                    </div>
+
+                                    <div class="space-y-4 border-t md:border-t-0 md:border-l border-slate-100 dark:border-slate-800 pt-4 md:pt-0 md:pl-6 text-xs">
+                                        <h4 class="font-bold text-xs uppercase tracking-wider text-slate-400">Subgroup Outcomes Rates</h4>
+                                        
+                                        <!-- Group A -->
+                                        <div class="space-y-1">
+                                            <div class="flex items-center justify-between font-semibold">
+                                                <span class="text-slate-600 dark:text-slate-300 flex items-center gap-1.5" x-text="biasData?.groupA.name + ' Group'"></span>
+                                                <span class="text-slate-800 dark:text-slate-100" x-text="biasData?.groupA.metricVal"></span>
+                                            </div>
+                                            <div class="h-3.5 w-full bg-slate-100 dark:bg-slate-800 rounded overflow-hidden flex">
+                                                <div class="h-full bg-indigo-600 dark:bg-indigo-500 rounded" style="width: 92%"></div>
+                                            </div>
+                                        </div>
+
+                                        <!-- Group B -->
+                                        <div class="space-y-1">
+                                            <div class="flex items-center justify-between font-semibold">
+                                                <span class="text-slate-600 dark:text-slate-300 flex items-center gap-1.5" x-text="biasData?.groupB.name + ' Group'"></span>
+                                                <span class="text-slate-800 dark:text-slate-100" x-text="biasData?.groupB.metricVal"></span>
+                                            </div>
+                                            <div class="h-3.5 w-full bg-slate-100 dark:bg-slate-800 rounded overflow-hidden flex">
+                                                <div class="h-full bg-rose-500 rounded" style="width: 81%"></div>
+                                            </div>
+                                        </div>
+                                        
+                                        <div class="p-3 bg-indigo-50/50 dark:bg-indigo-950/20 border border-indigo-100 dark:border-indigo-900/50 rounded-xl text-[10px] text-slate-500 dark:text-slate-400 leading-normal">
+                                            The difference in decision outcomes points to a systematic variance of 11%, requiring mathematical mitigation filters.
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Right: Bias Score Indicator & Metrics List -->
+                            <div class="space-y-6">
+                                <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+                                    <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center gap-2 bg-slate-50/50 dark:bg-slate-800/30">
+                                        <i data-lucide="scale" class="w-5 h-5 text-indigo-600 dark:text-indigo-400"></i>
+                                        <h3 class="font-bold text-slate-800 dark:text-slate-200">Fairness Metrics Score</h3>
+                                    </div>
+                                    <div class="p-6 flex flex-col items-center">
+                                        <div class="relative w-32 h-32 flex items-center justify-center mb-4">
+                                            <canvas id="scoreGauge" width="128" height="128"></canvas>
+                                            <div class="absolute inset-0 flex flex-col items-center justify-center">
+                                                <span class="text-3xl font-extrabold text-slate-900 dark:text-white" x-text="Math.round(biasData?.biasScore * 100) + '%'"></span>
+                                                <span class="text-[10px] text-slate-400 font-bold uppercase tracking-widest">Score</span>
+                                            </div>
+                                        </div>
+                                        <span class="px-3 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-400" x-text="biasData?.biasLevel + ' Bias Detected'"></span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Expanded list of detailed fairness metrics (Requirement 2) -->
+                        <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+                            <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30 flex items-center justify-between">
+                                <h3 class="font-bold text-slate-800 dark:text-slate-200">Regulatory Fairness Metrics & Formulas</h3>
+                                <span class="text-[10px] font-mono text-slate-400">Mathematical Formulations</span>
+                            </div>
+                            <div class="p-6 grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <template x-for="m in biasData?.metrics" :key="m.name">
+                                    <div class="p-4 border border-slate-100 dark:border-slate-800 rounded-xl space-y-2.5">
+                                        <div class="flex items-center justify-between">
+                                            <h4 class="text-xs font-bold text-slate-800 dark:text-slate-200" x-text="m.name"></h4>
+                                            <span class="px-2 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider" 
+                                                  :class="m.status === 'Pass' ? 'bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-400' : 'bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-400'"
+                                                  x-text="m.status"></span>
+                                        </div>
+                                        <div class="flex items-end justify-between">
+                                            <span class="font-mono font-extrabold text-base text-slate-900 dark:text-white" x-text="m.value"></span>
+                                            <span class="text-[9px] text-slate-400 font-mono" x-text="'Threshold: ' + m.limit"></span>
+                                        </div>
+                                        <div class="p-2 bg-slate-50 dark:bg-slate-850 rounded font-mono text-[9px] text-slate-500 dark:text-slate-400 select-all border border-slate-100 dark:border-slate-800">
+                                            <span class="font-semibold text-indigo-500">Formula:</span> <span x-text="m.formula"></span>
+                                        </div>
+                                    </div>
+                                </template>
+                            </div>
+                        </div>
+
+                        <!-- 4x4 Interactive Correlation Matrix (Requirement 2) -->
+                        <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden" x-data="{ selectedCellVal: null }">
+                            <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30 flex items-center justify-between">
+                                <h3 class="font-bold text-slate-800 dark:text-slate-200">Interactive Correlation Matrix</h3>
+                                <span class="text-[10px] font-mono text-slate-400">Click cells to check feature proxy rates</span>
+                            </div>
+                            <div class="p-6 grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
+                                <div class="overflow-x-auto">
+                                    <div class="min-w-[280px] grid grid-cols-5 gap-1.5 text-center">
+                                        <!-- Header Row -->
+                                        <div></div>
+                                        <template x-for="lbl in biasData?.matrix.labels">
+                                            <div class="text-[10px] font-bold text-slate-400 uppercase truncate" x-text="lbl"></div>
+                                        </template>
+
+                                        <!-- Rows -->
+                                        <template x-for="(lbl, rIndex) in biasData?.matrix.labels">
+                                            <div class="contents">
+                                                <div class="text-[10px] font-bold text-slate-400 uppercase text-left truncate flex items-center" x-text="lbl"></div>
+                                                <template x-for="(val, cIndex) in biasData?.matrix.values[rIndex]">
+                                                    <div 
+                                                        @click="selectedCellVal = { val: val, row: lbl, col: biasData?.matrix.labels[cIndex] }"
+                                                        :class="val >= 0.7 ? 'bg-indigo-600 text-white font-bold' : (val >= 0.3 ? 'bg-indigo-200 dark:bg-indigo-900/50 text-slate-800 dark:text-slate-200' : 'bg-slate-100 dark:bg-slate-800 text-slate-400')"
+                                                        class="p-4 rounded-lg text-xs font-mono cursor-pointer transition hover:scale-105 active:scale-95 flex items-center justify-center h-12"
+                                                        x-text="val.toFixed(2)"
+                                                    ></div>
+                                                </template>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </div>
+                                <div class="p-6 bg-slate-50 dark:bg-slate-800/40 rounded-xl border border-slate-150 dark:border-slate-800/60 h-full flex flex-col justify-center text-xs">
+                                    <template x-if="selectedCellVal">
+                                        <div class="space-y-2">
+                                            <h4 class="font-extrabold text-sm text-indigo-600 dark:text-indigo-400">Co-dependency Details</h4>
+                                            <p class="text-slate-600 dark:text-slate-300">
+                                                Correlation between <strong class="text-slate-800 dark:text-white" x-text="selectedCellVal.row"></strong> and <strong class="text-slate-800 dark:text-white" x-text="selectedCellVal.col"></strong> is <strong class="text-indigo-600 font-mono text-sm" x-text="selectedCellVal.val.toFixed(2)"></strong>.
+                                            </p>
+                                            <p class="text-[10px] text-slate-400 dark:text-slate-500 leading-normal" x-text="selectedCellVal.val >= 0.7 ? '⚠ High proxy risk. These variables act as proxy attributes for each other. Masking or debiasing constraints should be applied.' : '✓ Normal correlation bounds.'"></p>
+                                        </div>
+                                    </template>
+                                    <template x-if="!selectedCellVal">
+                                        <div class="text-center text-slate-400 py-6">
+                                            <i data-lucide="hand" class="w-8 h-8 text-slate-350 mx-auto mb-2"></i>
+                                            <span>Click any cell to view detailed proxy warnings and mathematical coefficients.</span>
+                                        </div>
+                                    </template>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ================= MITIGATION LAB SECTION ================= -->
+                <div x-show="activeTab === 'mitigation'" class="animate-fade-in space-y-6" x-cloak>
+                    <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6">
+                        <div>
+                            <h2 class="text-3xl font-extrabold text-slate-900 dark:text-white mb-1.5">Algorithmic Mitigation Lab</h2>
+                            <p class="text-sm text-slate-500 dark:text-slate-400">Select mitigation constraints to optimize fairness scores against accuracy loss.</p>
+                        </div>
+                    </div>
+
+                    <!-- Mitigation configuration selections (Requirement 3: Checklist checkboxes) -->
+                    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6">
+                        <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-6 border-b border-slate-100 dark:border-slate-800 pb-4">
+                            <div>
+                                <h3 class="font-bold text-slate-800 dark:text-white text-sm">Configure Mitigation Strategy</h3>
+                                <p class="text-[11px] text-slate-400 mt-0.5">Toggle pre, in, or post-processing operations</p>
+                            </div>
+                            <button 
+                                @click="handleMitigate()"
+                                :disabled="loading === 'mitigating'"
+                                class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-semibold tracking-wide shadow-md transition disabled:opacity-50"
+                            >
+                                <span x-text="loading === 'mitigating' ? 'Optimizing Parameters...' : 'Apply Checked Mitigations'"></span>
+                            </button>
+                        </div>
+
+                        <!-- Checkboxes Selection -->
+                        <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mt-6">
+                            <label class="p-4 rounded-xl border border-slate-200 dark:border-slate-800 flex items-start gap-3 cursor-pointer hover:border-indigo-400 dark:hover:border-indigo-600 transition" :class="activeMitigations.reweighing ? 'bg-indigo-50/20 dark:bg-indigo-950/20 border-indigo-500' : ''">
+                                <input type="checkbox" x-model="activeMitigations.reweighing" class="rounded border-slate-300 dark:border-slate-700 text-indigo-600 focus:ring-0 mt-1">
+                                <div>
+                                    <span class="text-xs font-bold text-slate-800 dark:text-white">Reweighing</span>
+                                    <p class="text-[10px] text-slate-400 mt-1">Adjust sample weights to balance representation before training.</p>
+                                </div>
+                            </label>
+                            
+                            <label class="p-4 rounded-xl border border-slate-200 dark:border-slate-800 flex items-start gap-3 cursor-pointer hover:border-indigo-400 dark:hover:border-indigo-600 transition" :class="activeMitigations.adversarial ? 'bg-indigo-50/20 dark:bg-indigo-950/20 border-indigo-500' : ''">
+                                <input type="checkbox" x-model="activeMitigations.adversarial" class="rounded border-slate-300 dark:border-slate-700 text-indigo-600 focus:ring-0 mt-1">
+                                <div>
+                                    <span class="text-xs font-bold text-slate-800 dark:text-white">Adversarial Debiasing</span>
+                                    <p class="text-[10px] text-slate-400 mt-1">Concurrent minimax network training to remove protected features.</p>
+                                </div>
+                            </label>
+
+                            <label class="p-4 rounded-xl border border-slate-200 dark:border-slate-800 flex items-start gap-3 cursor-pointer hover:border-indigo-400 dark:hover:border-indigo-600 transition" :class="activeMitigations.constraints ? 'bg-indigo-50/20 dark:bg-indigo-950/20 border-indigo-500' : ''">
+                                <input type="checkbox" x-model="activeMitigations.constraints" class="rounded border-slate-300 dark:border-slate-700 text-indigo-600 focus:ring-0 mt-1">
+                                <div>
+                                    <span class="text-xs font-bold text-slate-800 dark:text-white">Fairness Constraints</span>
+                                    <p class="text-[10px] text-slate-400 mt-1">Enforce mathematical parity margins directly in decision loss.</p>
+                                </div>
+                            </label>
+
+                            <label class="p-4 rounded-xl border border-slate-200 dark:border-slate-800 flex items-start gap-3 cursor-pointer hover:border-indigo-400 dark:hover:border-indigo-600 transition" :class="activeMitigations.sampling ? 'bg-indigo-50/20 dark:bg-indigo-950/20 border-indigo-500' : ''">
+                                <input type="checkbox" x-model="activeMitigations.sampling" class="rounded border-slate-300 dark:border-slate-700 text-indigo-600 focus:ring-0 mt-1">
+                                <div>
+                                    <span class="text-xs font-bold text-slate-800 dark:text-white">Sampling Balance</span>
+                                    <p class="text-[10px] text-slate-400 mt-1">Downsample or upsample under-represented demographic nodes.</p>
+                                </div>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div x-show="customMitigationApplied" class="space-y-6 animate-fade-in" x-cloak>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            
+                            <!-- Before / After metrics comparison table (Requirement 3) -->
+                            <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden flex flex-col justify-between">
+                                <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center gap-2 bg-slate-50/50 dark:bg-slate-800/30">
+                                    <i class="w-5 h-5 text-indigo-600 dark:text-indigo-400" data-lucide="scale"></i>
+                                    <h3 class="font-bold text-slate-800 dark:text-slate-200">Before vs After Performance comparison</h3>
+                                </div>
+                                <div class="p-6">
+                                    <table class="w-full text-left text-xs border-collapse">
+                                        <thead>
+                                            <tr class="text-slate-400 font-bold uppercase tracking-wider border-b border-slate-100 dark:border-slate-800 pb-2.5">
+                                                <th class="pb-3 w-1/4">Key Metric</th>
+                                                <th class="pb-3 text-right">Before Ingest</th>
+                                                <th class="pb-3 text-right text-indigo-500 font-bold">After Mitigate</th>
+                                                <th class="pb-3 text-right">Optimization delta</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody class="divide-y divide-slate-100 dark:divide-slate-800 font-medium">
+                                            <tr class="hover:bg-slate-50/50 dark:hover:bg-slate-800/10">
+                                                <td class="py-3.5 text-slate-650 dark:text-slate-300">Vulnerability Bias Score</td>
+                                                <td class="py-3.5 text-right font-mono" x-text="mitigationData?.before.biasScore"></td>
+                                                <td class="py-3.5 text-right font-mono font-bold text-emerald-500" x-text="mitigationData?.after.biasScore"></td>
+                                                <td class="py-3.5 text-right font-mono text-emerald-500 font-bold">-83.3%</td>
+                                            </tr>
+                                            <tr class="hover:bg-slate-50/50 dark:hover:bg-slate-800/10">
+                                                <td class="py-3.5 text-slate-650 dark:text-slate-300">Model Accuracy Utility</td>
+                                                <td class="py-3.5 text-right font-mono" x-text="Math.round(mitigationData?.before.accuracy * 100) + '%'"></td>
+                                                <td class="py-3.5 text-right font-mono font-bold text-slate-800 dark:text-white" x-text="Math.round(mitigationData?.after.accuracy * 100) + '%'"></td>
+                                                <td class="py-3.5 text-right font-mono text-rose-500 font-bold">-3.2%</td>
+                                            </tr>
+                                            <tr class="hover:bg-slate-50/50 dark:hover:bg-slate-800/10">
+                                                <td class="py-3.5 text-slate-650 dark:text-slate-300">Fairness Confidence Index</td>
+                                                <td class="py-3.5 text-right font-mono" x-text="Math.round(mitigationData?.before.fairnessScore * 100) + '%'"></td>
+                                                <td class="py-3.5 text-right font-mono font-bold text-emerald-500" x-text="Math.round(mitigationData?.after.fairnessScore * 100) + '%'"></td>
+                                                <td class="py-3.5 text-right font-mono text-emerald-500 font-bold">+33.8%</td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+
+                            <!-- Pareto Boundary Tradeoff line graph -->
+                            <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+                                <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center gap-2 bg-slate-50/50 dark:bg-slate-800/30">
+                                    <i class="w-5 h-5 text-indigo-600 dark:text-indigo-400" data-lucide="line-chart"></i>
+                                    <h3 class="font-bold text-slate-800 dark:text-slate-200">Pareto Trade-off Boundary</h3>
+                                </div>
+                                <div class="p-6 flex flex-col justify-between h-[280px]">
+                                    <div class="h-[200px] w-full">
+                                        <canvas id="tradeoffChart"></canvas>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Before vs After Bar representation -->
+                        <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm p-6 space-y-4">
+                            <h4 class="font-bold text-slate-800 dark:text-slate-200 text-sm">Disparity Mitigation Vector Impact</h4>
+                            <div class="h-24 w-full">
+                                <canvas id="mitigationChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div x-show="!customMitigationApplied" class="py-20 text-center bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 border-dashed">
+                        <i data-lucide="zap" class="w-12 h-12 text-indigo-400 mx-auto mb-4 animate-pulse"></i>
+                        <h3 class="text-lg font-bold text-slate-800 dark:text-slate-200">Ready to Mitigate</h3>
+                        <p class="text-slate-500 dark:text-slate-400 text-xs">Configure the strategy above and run mitigation to analyze output optimization vectors.</p>
+                    </div>
+                </div>
+
+                <!-- ================= EXPLAINABILITY SECTION ================= -->
+                <div x-show="activeTab === 'explainability'" class="animate-fade-in space-y-6" x-cloak>
+                    <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6">
+                        <div>
+                            <h2 class="text-3xl font-extrabold text-slate-900 dark:text-white mb-1.5">Model Explainability Center</h2>
+                            <p class="text-sm text-slate-500 dark:text-slate-400">Identify the features driving model decisions and contributing to bias proxy risk.</p>
+                        </div>
+                        <button 
+                            @click="handleExplain()"
+                            :disabled="loading === 'explaining'"
+                            class="px-6 py-3 bg-indigo-600 text-white rounded-xl font-semibold shadow-lg shadow-indigo-200 dark:shadow-none hover:bg-indigo-700 dark:hover:bg-indigo-500 transition-all disabled:opacity-50 flex items-center gap-2"
+                        >
+                            <i data-lucide="eye" class="w-4 h-4"></i>
+                            <span x-text="loading === 'explaining' ? 'Computing SHAP Vectors...' : 'Calculate Decision Attributions'"></span>
+                        </button>
+                    </div>
+
+                    <div x-show="explainData" class="grid grid-cols-1 lg:grid-cols-2 gap-6" x-cloak>
+                        
+                        <!-- Left: SHAP Bar Chart -->
+                        <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden flex flex-col justify-between">
+                            <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center gap-2 bg-slate-50/50 dark:bg-slate-800/30">
+                                <i data-lucide="bar-chart-3" class="w-5 h-5 text-indigo-600 dark:text-indigo-400"></i>
+                                <h3 class="font-bold text-slate-800 dark:text-slate-200">SHAP Feature Importance</h3>
+                            </div>
+                            <div class="p-6">
+                                <div class="h-[350px] w-full">
+                                    <canvas id="explainChart"></canvas>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Right: Top Contributors (Requirement 5) -->
+                        <div class="space-y-4">
+                            <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm p-6">
+                                <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800 mb-4">
+                                    <h4 class="font-bold text-slate-800 dark:text-slate-200">Top Bias Contributors</h4>
+                                    <span class="text-[10px] text-slate-400 uppercase tracking-widest font-mono">Weighted Contribution</span>
+                                </div>
+
+                                <div class="space-y-4">
+                                    <template x-for="(cont, index) in explainData?.contributors" :key="cont.name">
+                                        <div class="space-y-1">
+                                            <div class="flex items-center justify-between text-xs font-semibold">
+                                                <span class="text-slate-700 dark:text-slate-300 flex items-center gap-2">
+                                                    <span class="w-5 h-5 bg-indigo-50 dark:bg-slate-800 text-indigo-600 dark:text-indigo-400 font-bold rounded flex items-center justify-center text-[10px]" x-text="index+1"></span>
+                                                    <span x-text="cont.name"></span>
+                                                </span>
+                                                <span class="font-mono text-slate-800 dark:text-slate-200" x-text="cont.percentage + '%'"></span>
+                                            </div>
+                                            <div class="h-2 w-full bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden flex">
+                                                <div class="h-full rounded-full transition-all duration-500" 
+                                                     :class="cont.risk === 'High' ? 'bg-rose-500' : (cont.risk === 'Medium' ? 'bg-amber-500' : 'bg-indigo-500')" 
+                                                     :style="'width: ' + cont.percentage + '%'"></div>
+                                            </div>
+                                        </div>
+                                    </template>
+                                </div>
+                            </div>
+
+                            <!-- Dynamic AI Explanation Box (Requirement 5) -->
+                            <div class="p-5 bg-indigo-50/50 dark:bg-indigo-950/20 border border-indigo-100 dark:border-indigo-900/50 rounded-xl space-y-2.5">
+                                <h4 class="font-extrabold text-indigo-850 dark:text-indigo-300 text-xs flex items-center gap-1.5">
+                                    <i data-lucide="sparkles" class="w-4 h-4"></i> AI Explanatory Attributions
+                                </h4>
+                                <p class="text-[11px] text-slate-655 dark:text-slate-350 leading-relaxed font-semibold">
+                                    "Under model v2.4 analysis, the feature <strong class="text-indigo-650 dark:text-indigo-400">Zip Code</strong> registers a high contribution rate of <span class="font-mono font-bold text-rose-500">25%</span>. Zip Code acts as a strong geographical proxy feature for demographic segmentation (ethnic and financial clustering), causing indirect bias in the decision nodes without relying on explicit protected parameters."
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div x-show="!explainData" class="py-20 text-center bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 border-dashed">
+                        <i data-lucide="eye" class="w-12 h-12 text-indigo-400 mx-auto mb-4 animate-pulse"></i>
+                        <h3 class="text-lg font-bold text-slate-800 dark:text-slate-200">Decision Attribution Offline</h3>
+                        <p class="text-slate-500 dark:text-slate-400 text-xs">Execute SHAP algorithms to assess prediction attribution maps.</p>
+                    </div>
+                </div>
+
+                <!-- ================= REAL-TIME MONITORING SECTION (Requirement 14) ================= -->
+                <div x-show="activeTab === 'monitoring'" class="animate-fade-in space-y-6" x-cloak>
+                    <div class="flex items-center justify-between mb-6">
+                        <div>
+                            <h2 class="text-3xl font-extrabold text-slate-900 dark:text-white mb-1.5">📡 Live Auditing & Monitoring</h2>
+                            <p class="text-sm text-slate-500 dark:text-slate-400">Real-time prediction drift audit and incoming traffic distribution graphs.</p>
+                        </div>
+                        
+                        <div class="flex items-center gap-1.5 text-xs text-slate-500">
+                            <span class="w-2 h-2 bg-emerald-500 rounded-full animate-ping"></span>
+                            <span class="font-semibold text-emerald-600">Streaming Feed Active</span>
+                        </div>
+                    </div>
+
+                    <!-- Monitoring Metrics Counters -->
+                    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                        <div class="p-5 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
+                            <p class="text-[10px] text-slate-400 dark:text-slate-500 uppercase tracking-widest font-semibold mb-1">Live Bias Score</p>
+                            <h3 class="text-3xl font-mono font-bold text-indigo-600 dark:text-indigo-400" x-text="monitoringData.biasScore.toFixed(2)"></h3>
+                            <div class="mt-2 text-[9px] text-slate-400">Stable post-mitigation limits</div>
+                        </div>
+
+                        <div class="p-5 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
+                            <p class="text-[10px] text-slate-400 dark:text-slate-500 uppercase tracking-widest font-semibold mb-1">Live Drift Index</p>
+                            <h3 class="text-3xl font-mono font-bold text-amber-600 dark:text-amber-400" x-text="monitoringData.driftScore.toFixed(2)"></h3>
+                            <div class="mt-2 text-[9px] text-slate-400">KS-Test distribution drift</div>
+                        </div>
+
+                        <div class="p-5 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
+                            <p class="text-[10px] text-slate-400 dark:text-slate-500 uppercase tracking-widest font-semibold mb-1">Compliance Health</p>
+                            <h3 class="text-3xl font-mono font-bold text-emerald-600 dark:text-emerald-400" x-text="monitoringData.complianceScore + '%'"></h3>
+                            <div class="mt-2 text-[9px] text-slate-400">All key thresholds mapped</div>
+                        </div>
+
+                        <div class="p-5 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
+                            <p class="text-[10px] text-slate-400 dark:text-slate-500 uppercase tracking-widest font-semibold mb-1">Live Predictions / Sec</p>
+                            <h3 class="text-3xl font-mono font-bold text-slate-900 dark:text-white" x-text="monitoringData.predictionsPerSecond"></h3>
+                            <div class="mt-2 text-[9px] text-slate-400 animate-pulse text-indigo-500 font-semibold">Incoming traffic load</div>
+                        </div>
+                    </div>
+
+                    <!-- Stream Alerts Logs (Requirement 5: Monitor page alerts) -->
+                    <div class="p-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl space-y-2">
+                        <label class="text-[9px] uppercase tracking-widest font-bold text-slate-400 block mb-1">Live Monitor Event Logs</label>
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                            <div class="p-3 bg-rose-50/50 dark:bg-rose-950/20 border border-rose-100 dark:border-rose-900/50 rounded-xl flex items-center gap-2">
+                                <span class="w-2.5 h-2.5 bg-rose-500 rounded-full animate-ping shrink-0"></span>
+                                <span class="text-xs text-rose-700 dark:text-rose-400 font-medium">⚠ Bias Threshold Exceeded (Pre-Mitigation)</span>
+                            </div>
+                            <div class="p-3 bg-amber-50/50 dark:bg-amber-950/20 border border-amber-100 dark:border-amber-900/50 rounded-xl flex items-center gap-2">
+                                <span class="w-2.5 h-2.5 bg-amber-500 rounded-full shrink-0"></span>
+                                <span class="text-xs text-amber-700 dark:text-amber-400 font-medium">⚠ Drift Detected (Zip Code feature variance)</span>
+                            </div>
+                            <div class="p-3 bg-blue-50/50 dark:bg-blue-950/20 border border-blue-100 dark:border-blue-900/50 rounded-xl flex items-center gap-2">
+                                <span class="w-2.5 h-2.5 bg-blue-500 rounded-full shrink-0"></span>
+                                <span class="text-xs text-blue-700 dark:text-blue-400 font-medium">⚠ Compliance Review Triggered (NIST RMF)</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Multiple real-time streaming charts (Requirement 5) -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+                            <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center gap-2 bg-slate-50/50 dark:bg-slate-800/30">
+                                <i data-lucide="activity" class="w-5 h-5 text-indigo-500"></i>
+                                <h4 class="font-bold text-slate-800 dark:text-slate-200">Real-Time Prediction Rate & KS-Drift Graph</h4>
+                            </div>
+                            <div class="p-6">
+                                <div class="h-[260px] w-full">
+                                    <canvas id="monitoringLiveChart"></canvas>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Drift Trend Graph -->
+                        <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+                            <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center gap-2 bg-slate-50/50 dark:bg-slate-800/30">
+                                <i data-lucide="line-chart" class="w-5 h-5 text-indigo-500"></i>
+                                <h4 class="font-bold text-slate-800 dark:text-slate-200">Drift & Bias Scores Index History</h4>
+                            </div>
+                            <div class="p-6">
+                                <div class="h-[260px] w-full">
+                                    <canvas id="monitoringSecondaryChart"></canvas>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ================= NEW DEDICATED COMPLIANCE CENTER (Requirement 14) ================= -->
+                <div x-show="activeTab === 'compliance'" class="animate-fade-in space-y-6" x-cloak>
+                    <div class="mb-6">
+                        <h2 class="text-3xl font-extrabold text-slate-900 dark:text-white mb-1.5">Compliance & Standards Alignment</h2>
+                        <p class="text-sm text-slate-500 dark:text-slate-400">Granular tracking of specific controls for international governance frameworks.</p>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        <template x-for="item in complianceFrameworks" :key="item.id">
+                            <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 flex flex-col justify-between gap-5 transition hover:shadow-sm">
+                                <div class="space-y-2">
+                                    <div class="flex items-center justify-between">
+                                        <h3 class="text-base font-extrabold text-slate-850 dark:text-white" x-text="item.name"></h3>
+                                        <span class="px-2 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider" 
+                                              :class="item.status === 'Compliant' ? 'bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-400' : 'bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-400'"
+                                              x-text="item.status"></span>
+                                    </div>
+                                    <p class="text-slate-500 dark:text-slate-400 text-[11px] leading-relaxed" x-text="item.desc"></p>
+                                </div>
+
+                                <div class="space-y-3">
+                                    <div class="flex items-center justify-between text-[11px] font-bold">
+                                        <span class="text-slate-400 uppercase">Alignment Progress</span>
+                                        <span class="text-slate-900 dark:text-white font-mono" x-text="item.progress + '%'"></span>
+                                    </div>
+                                    <div class="h-2 w-full bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                                        <div class="h-full rounded-full transition-all duration-500" 
+                                             :class="item.status === 'Compliant' ? 'bg-emerald-500' : 'bg-amber-500'"
+                                             :style="'width: ' + item.progress + '%'"></div>
+                                    </div>
+                                </div>
+
+                                <div class="border-t border-slate-100 dark:border-slate-800 pt-3 space-y-1.5">
+                                    <span class="text-[9px] uppercase tracking-wider font-bold text-slate-400">Target Controls</span>
+                                    <div class="space-y-1 text-[10px] text-slate-600 dark:text-slate-350">
+                                        <template x-for="ctrl in item.controls">
+                                            <div class="flex items-center gap-1.5">
+                                                <i data-lucide="check-circle-2" class="w-3.5 h-3.5 text-emerald-500 shrink-0"></i>
+                                                <span x-text="ctrl"></span>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </div>
+                            </div>
+                        </template>
+                    </div>
+                </div>
+
+                <!-- ================= COMPLIANCE REPORT SECTION ================= -->
+                <div x-show="activeTab === 'report'" class="animate-fade-in space-y-6" x-cloak>
+                    <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6">
+                        <div>
+                            <h2 class="text-3xl font-extrabold text-slate-900 dark:text-white mb-1.5">Compliance Documentation</h2>
+                            <p class="text-sm text-slate-500 dark:text-slate-400">Generate and export official audit documentation and mapping metrics for regulatory validation.</p>
+                        </div>
+                        <button 
+                            @click="handleReport()"
+                            :disabled="loading === 'reporting'"
+                            class="px-6 py-3 bg-indigo-600 text-white rounded-xl font-semibold shadow-lg shadow-indigo-200 dark:shadow-none hover:bg-indigo-700 dark:hover:bg-indigo-500 transition-all disabled:opacity-50 flex items-center gap-2"
+                        >
+                            <i data-lucide="file-text" class="w-4 h-4"></i>
+                            <span x-text="loading === 'reporting' ? 'Compiling PDF Schema...' : 'Compile Auditor Report'"></span>
+                        </button>
+                    </div>
+
+                    <div x-show="reportData" class="space-y-6 animate-fade-in" x-cloak>
+                        <!-- Executive summary box -->
+                        <div class="bg-slate-900 text-white rounded-xl p-8 shadow-xl relative overflow-hidden">
+                            <div class="absolute right-0 bottom-0 w-64 h-64 bg-indigo-500/10 rounded-full -mr-20 -mb-20"></div>
+                            <div class="flex items-center gap-2 mb-6">
+                                <i data-lucide="file-text" class="w-5 h-5 text-indigo-400"></i>
+                                <h3 class="font-bold text-slate-200">Compliance Executive Summary</h3>
+                            </div>
+                            <div class="space-y-6 relative z-10">
+                                <p class="text-slate-300 leading-relaxed text-base italic" x-text="'&quot;' + reportData.summary + '&quot;'"></p>
+                                
+                                <div class="grid grid-cols-1 md:grid-cols-3 gap-6 pt-6 border-t border-slate-800 text-xs">
+                                    <div>
+                                        <p class="text-[9px] text-slate-500 uppercase tracking-widest font-bold mb-1">Generated At</p>
+                                        <p class="font-mono text-slate-300" x-text="new Date(reportData.generatedAt).toLocaleString()"></p>
+                                    </div>
+                                    <div>
+                                        <p class="text-[9px] text-slate-500 uppercase tracking-widest font-bold mb-1">Compliance Signature</p>
+                                        <p class="font-mono text-emerald-400 font-bold" x-text="reportData.auditId"></p>
+                                    </div>
+                                    <div>
+                                        <p class="text-[9px] text-slate-500 uppercase tracking-widest font-bold mb-1">Authority Validator</p>
+                                        <p class="font-mono text-indigo-400 font-bold">VERIFIED_AEQUITAS_v2.4</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Compliance mapping progress (Requirement 9) -->
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            
+                            <!-- Regulatory Checklist -->
+                            <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+                                <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center gap-2 bg-slate-50/50 dark:bg-slate-800/30">
+                                    <i data-lucide="check-circle-2" class="w-5 h-5 text-indigo-600 dark:text-indigo-400"></i>
+                                    <h3 class="font-bold text-slate-800 dark:text-slate-200">Legal Audit Checklist</h3>
+                                </div>
+                                <div class="p-6 space-y-4">
+                                    <template x-for="item in checklist" :key="item.label">
+                                        <div class="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800 last:border-0">
+                                            <span class="text-xs text-slate-600 dark:text-slate-300 font-medium" x-text="item.label"></span>
+                                            <span 
+                                                class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider"
+                                                :class="item.status === 'Pass' ? 'bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-400' : 'bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-400'"
+                                                x-text="item.status"
+                                            ></span>
+                                        </div>
+                                    </template>
+                                </div>
+                            </div>
+
+                            <!-- Compliance Mapping Standards Progress Indicators -->
+                            <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm p-6 space-y-4">
+                                <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+                                    <h4 class="font-bold text-slate-800 dark:text-slate-200">Framework Alignment mapping</h4>
+                                    <span class="text-[10px] text-slate-400 uppercase tracking-widest font-mono">Global Standards</span>
+                                </div>
+
+                                <div class="space-y-4">
+                                    <template x-for="std in reportData.standards" :key="std.id">
+                                        <div class="space-y-1">
+                                            <div class="flex items-center justify-between text-xs font-semibold">
+                                                <span class="text-slate-700 dark:text-slate-300" x-text="std.name"></span>
+                                                <div class="flex items-center gap-2">
+                                                    <span class="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded"
+                                                          :class="std.status === 'Compliant' ? 'bg-emerald-100 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400' : 'bg-amber-100 dark:bg-amber-950 text-amber-600 dark:text-amber-400'"
+                                                          x-text="std.status"></span>
+                                                    <span class="font-mono text-slate-800 dark:text-slate-200" x-text="std.progress + '%'"></span>
+                                                </div>
+                                            </div>
+                                            <div class="h-2 w-full bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden flex">
+                                                <div class="h-full rounded-full transition-all duration-500" 
+                                                     :class="std.status === 'Compliant' ? 'bg-emerald-500' : 'bg-amber-500'" 
+                                                     :style="'width: ' + std.progress + '%'"></div>
+                                            </div>
+                                        </div>
+                                    </template>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- PDF triggers -->
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <button @click="showPdfModal = true" class="w-full p-6 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm hover:border-indigo-300 dark:hover:border-indigo-800 transition-all group flex items-center justify-between">
+                                <div class="flex items-center gap-4">
+                                    <div class="w-12 h-12 bg-indigo-50 dark:bg-indigo-950/50 rounded-xl flex items-center justify-center group-hover:bg-indigo-100 dark:group-hover:bg-indigo-900 transition-colors">
+                                        <i data-lucide="printer" class="text-indigo-600 dark:text-indigo-400 w-6 h-6"></i>
+                                    </div>
+                                    <div class="text-left">
+                                        <h4 class="font-bold text-slate-800 dark:text-slate-200 text-sm">Preview & Print PDF Report</h4>
+                                        <p class="text-xs text-slate-500 dark:text-slate-400">Generate executive sign-off audit certificate.</p>
+                                    </div>
+                                </div>
+                                <i data-lucide="chevron-right" class="w-5 h-5 text-slate-300"></i>
+                            </button>
+
+                            <button @click="triggerRawJsonDownload()" class="w-full p-6 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm hover:border-indigo-300 dark:hover:border-indigo-800 transition-all group flex items-center justify-between">
+                                <div class="flex items-center gap-4">
+                                    <div class="w-12 h-12 bg-slate-50 dark:bg-slate-800 rounded-xl flex items-center justify-center group-hover:bg-slate-100 dark:group-hover:bg-slate-700 transition-colors">
+                                        <i data-lucide="download" class="text-slate-600 dark:text-slate-350 w-6 h-6"></i>
+                                    </div>
+                                    <div class="text-left">
+                                        <h4 class="font-bold text-slate-800 dark:text-slate-200 text-sm">Export Raw Auditor Data (JSON)</h4>
+                                        <p class="text-xs text-slate-500 dark:text-slate-400">Technical payload weights for data science records.</p>
+                                    </div>
+                                </div>
+                                <i data-lucide="chevron-right" class="w-5 h-5 text-slate-300"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div x-show="!reportData" class="py-20 text-center bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 border-dashed">
+                        <i data-lucide="file-text" class="w-12 h-12 text-indigo-400 mx-auto mb-4 animate-pulse"></i>
+                        <h3 class="text-lg font-bold text-slate-800 dark:text-slate-200">Compliance Hub Offline</h3>
+                        <p class="text-slate-500 dark:text-slate-400 text-xs">Execute compliance checklist compilation to map active parameters.</p>
+                    </div>
+                </div>
+
+            </div>
+        </main>
+
+        <!-- Mobile Navigation -->
+        <div class="lg:hidden fixed bottom-0 left-0 w-full bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 p-4 flex justify-around items-center z-50 shadow-lg">
+            <template x-for="item in menuItems" :key="item.id">
+                <button @click="setTab(item.id)" class="p-2" :class="activeTab === item.id ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-400'">
+                    <i :data-lucide="item.icon" class="w-6 h-6"></i>
+                </button>
+            </template>
+        </div>
+
+        <!-- ================= FLOATING AI ASSISTANT WIDGET ================= -->
+        <div class="fixed bottom-6 right-6 z-50 flex flex-col items-end gap-3" x-data="{ open: false }">
+            <div x-show="open" x-transition class="w-96 max-w-[calc(100vw-2rem)] h-[500px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl rounded-2xl overflow-hidden flex flex-col" x-cloak>
+                
+                <div class="p-4 bg-indigo-600 dark:bg-indigo-900 text-white flex items-center justify-between shadow-sm">
+                    <div class="flex items-center gap-2.5">
+                        <div class="w-8 h-8 bg-indigo-500 dark:bg-indigo-800 rounded-lg flex items-center justify-center">
+                            <i data-lucide="sparkles" class="w-4 h-4 text-white"></i>
+                        </div>
+                        <div>
+                            <h4 class="font-bold text-sm leading-tight">Ask Aequitas AI</h4>
+                            <span class="text-[9px] text-indigo-200 flex items-center gap-1">
+                                <span class="w-1.5 h-1.5 bg-emerald-400 rounded-full animate-ping"></span> Online Advisor
+                            </span>
+                        </div>
+                    </div>
+                    <button @click="open = false" class="text-indigo-200 hover:text-white transition">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                </div>
+
+                <div class="flex-1 p-4 overflow-y-auto space-y-4 font-sans text-xs text-slate-850 dark:text-slate-250" id="chat-messages-container">
+                    <div class="flex gap-2.5 items-start">
+                        <div class="w-6 h-6 bg-slate-100 dark:bg-slate-800 text-indigo-600 dark:text-indigo-400 rounded-full flex items-center justify-center shrink-0">
+                            <i data-lucide="bot" class="w-3.5 h-3.5"></i>
+                        </div>
+                        <div class="p-3 bg-slate-100 dark:bg-slate-800 rounded-2xl rounded-tl-none max-w-[80%] leading-relaxed">
+                            Hello! I am Aequitas AI. Ask me anything about the bias audit, compliance violations, or mitigation results.
+                        </div>
+                    </div>
+
+                    <template x-for="msg in chatHistory">
+                        <div class="flex gap-2.5 items-start" :class="msg.sender === 'user' ? 'justify-end' : ''">
+                            <div class="w-6 h-6 bg-indigo-100 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 rounded-full flex items-center justify-center shrink-0" x-show="msg.sender === 'bot'">
+                                <i data-lucide="bot" class="w-3.5 h-3.5"></i>
+                            </div>
+                            <div class="p-3 text-xs leading-relaxed rounded-2xl max-w-[85%] whitespace-pre-line"
+                                 :class="msg.sender === 'user' ? 'bg-indigo-600 text-white rounded-tr-none' : 'bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 rounded-tl-none'"
+                                 x-html="msg.text"></div>
+                        </div>
+                    </template>
+
+                    <div class="flex gap-2.5 items-start animate-pulse" x-show="chatLoading" x-cloak>
+                        <div class="w-6 h-6 bg-slate-100 dark:bg-slate-800 text-indigo-600 dark:text-indigo-400 rounded-full flex items-center justify-center shrink-0">
+                            <i data-lucide="bot" class="w-3.5 h-3.5"></i>
+                        </div>
+                        <div class="p-3 bg-slate-100 dark:bg-slate-800 rounded-2xl rounded-tl-none flex items-center gap-1 font-semibold">
+                            Generating response...
+                        </div>
+                    </div>
+                </div>
+
+                <div class="px-4 py-2 bg-slate-50 dark:bg-slate-800/40 border-t border-slate-150 dark:border-slate-800 flex flex-wrap gap-1.5 shrink-0">
+                    <button @click="submitChat('Why is Gender high risk?')" class="text-[10px] px-2.5 py-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-indigo-400 rounded-full text-slate-650 dark:text-slate-350 transition">Why is Gender high risk?</button>
+                    <button @click="submitChat('Explain this compliance violation.')" class="text-[10px] px-2.5 py-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-indigo-400 rounded-full text-slate-650 dark:text-slate-350 transition">Explain compliance violation</button>
+                    <button @click="submitChat('How can I reduce bias?')" class="text-[10px] px-2.5 py-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-indigo-400 rounded-full text-slate-650 dark:text-slate-350 transition">How can I reduce bias?</button>
+                    <button @click="submitChat('Generate report summary.')" class="text-[10px] px-2.5 py-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-indigo-400 rounded-full text-slate-650 dark:text-slate-350 transition">Generate summary</button>
+                </div>
+
+                <div class="p-3 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 flex items-center gap-2 shrink-0">
+                    <input type="text" placeholder="Type custom governance query..." class="flex-1 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-2.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500" x-model="chatInput" @keydown.enter="submitChat(chatInput)" :disabled="chatLoading"/>
+                    <button @click="submitChat(chatInput)" :disabled="chatLoading || !chatInput.trim()" class="p-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl disabled:opacity-50 transition shrink-0">
+                        <i data-lucide="send" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+
+            <button @click="open = !open; scrollChatToBottom()" class="w-14 h-14 bg-indigo-600 hover:bg-indigo-700 text-white rounded-full shadow-2xl flex items-center justify-center transition-all hover:scale-105 active:scale-95">
+                <i data-lucide="message-square" class="w-6 h-6" x-show="!open"></i>
+                <i data-lucide="chevron-down" class="w-6 h-6" x-show="open" x-cloak></i>
+            </button>
+        </div>
+
+        <!-- ================= PREMIUM PDF COMPLIANCE CERTIFICATE MODAL ================= -->
+        <div x-show="showPdfModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto" x-cloak x-transition>
+            <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 w-full max-w-4xl rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+                
+                <div class="px-6 py-4 bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between">
+                    <div class="flex items-center gap-2">
+                        <i data-lucide="file-check" class="text-indigo-600 w-5 h-5"></i>
+                        <h3 class="font-extrabold text-sm text-slate-800 dark:text-white uppercase tracking-wider">Audit Documentation Certificate</h3>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button @click="triggerPrint()" class="px-4 py-2 bg-indigo-600 text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 hover:bg-indigo-700 transition">
+                            <i data-lucide="printer" class="w-3.5 h-3.5"></i> Print Document
+                        </button>
+                        <button @click="showPdfModal = false" class="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-white transition">
+                            <i data-lucide="x" class="w-5 h-5"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="p-8 overflow-y-auto flex-1 bg-slate-50 dark:bg-slate-950 flex justify-center">
+                    <div id="printable-certificate" class="bg-white text-slate-900 border border-slate-300 p-12 max-w-[210mm] min-h-[297mm] shadow-lg rounded relative font-sans leading-relaxed text-xs flex flex-col justify-between">
+                        <div class="border-b-2 border-indigo-600 pb-6 flex items-start justify-between">
+                            <div>
+                                <div class="flex items-center gap-2.5">
+                                    <div class="w-8 h-8 bg-indigo-600 rounded flex items-center justify-center text-white">
+                                        <i data-lucide="shield" class="w-5 h-5"></i>
+                                    </div>
+                                    <h1 class="text-xl font-extrabold tracking-tight text-slate-950">Aequitas AI</h1>
+                                </div>
+                                <p class="text-[10px] text-slate-400 font-semibold uppercase tracking-widest mt-1">Autonomous Governance & Audit Certificate</p>
+                            </div>
+                            <div class="text-right">
+                                <span class="text-[8px] uppercase tracking-widest text-slate-400 font-bold block">Compliance Record ID</span>
+                                <span class="font-mono text-xs font-extrabold text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded" x-text="reportData?.auditId || 'AUD-2026-98X4'"></span>
+                            </div>
+                        </div>
+
+                        <div class="my-8 text-center space-y-3">
+                            <h2 class="text-lg font-black uppercase tracking-wider text-slate-900">Certificate of Fair Audit Compliance</h2>
+                            <p class="text-[11px] text-slate-500 max-w-lg mx-auto leading-normal">
+                                This document verifies that the machine learning classifier, <strong class="text-slate-800" x-text="selectedDataset?.name || 'Credit Score Classifier v2.4'"></strong>, has been audited for dataset bias, prediction outcome drift, and compliance standards alignment.
+                            </p>
+                        </div>
+
+                        <div class="grid grid-cols-3 gap-6 my-6 text-[11px] border border-slate-200 p-4 rounded bg-slate-50">
+                            <div>
+                                <span class="text-[8px] font-bold text-slate-400 uppercase tracking-widest block">Audit Date</span>
+                                <span class="font-mono font-bold" x-text="new Date(reportData?.generatedAt || new Date()).toLocaleDateString()"></span>
+                            </div>
+                            <div>
+                                <span class="text-[8px] font-bold text-slate-400 uppercase tracking-widest block">Bias Level Post-Mitigate</span>
+                                <span class="font-mono font-bold text-emerald-600">0.12 (LOW RISK)</span>
+                            </div>
+                            <div>
+                                <span class="text-[8px] font-bold text-slate-400 uppercase tracking-widest block">Accuracy Utility Score</span>
+                                <span class="font-mono font-bold">89.0%</span>
+                            </div>
+                        </div>
+
+                        <div class="space-y-4 my-6">
+                            <h3 class="text-[10px] font-bold uppercase tracking-wider text-slate-800 border-b pb-1.5">Algorithmic Disparity Summary</h3>
+                            <table class="w-full text-left text-[10px] border-collapse">
+                                <thead>
+                                    <tr class="text-slate-400 border-b font-bold uppercase tracking-wide">
+                                        <th class="pb-1.5">Fairness Parameter</th>
+                                        <th class="pb-1.5 text-right font-mono">Audited Value</th>
+                                        <th class="pb-1.5 text-right">Result Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y text-slate-650">
+                                    <tr>
+                                        <td class="py-2">Demographic Parity Difference</td>
+                                        <td class="py-2 text-right font-mono font-semibold">0.11</td>
+                                        <td class="py-2 text-right font-semibold text-emerald-600">Pass (Within margin)</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="py-2">Equal Opportunity Difference</td>
+                                        <td class="py-2 text-right font-mono font-semibold">0.15</td>
+                                        <td class="py-2 text-right font-semibold text-emerald-600">Pass (Within margin)</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="py-2">Disparate Impact Ratio</td>
+                                        <td class="py-2 text-right font-mono font-semibold">0.88</td>
+                                        <td class="py-2 text-right font-semibold text-emerald-600">Pass (80% Rule Met)</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <div class="space-y-4 my-6">
+                            <h3 class="text-[10px] font-bold uppercase tracking-wider text-slate-800 border-b pb-1.5">Regulatory Standard Mappings</h3>
+                            <div class="grid grid-cols-2 gap-4">
+                                <template x-for="std in reportData?.standards">
+                                    <div class="space-y-1">
+                                        <div class="flex items-center justify-between text-[10px] font-semibold">
+                                            <span class="text-slate-600" x-text="std.name"></span>
+                                            <span class="font-mono text-slate-900" x-text="std.progress + '%'"></span>
+                                        </div>
+                                        <div class="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden">
+                                            <div class="h-full bg-slate-700" :style="'width: ' + std.progress + '%'"></div>
+                                        </div>
+                                    </div>
+                                </template>
+                            </div>
+                        </div>
+
+                        <div class="border-t pt-8 flex items-end justify-between mt-8">
+                            <div class="space-y-4">
+                                <div>
+                                    <span class="text-[8px] font-bold text-slate-400 uppercase tracking-widest block">Digital Audit Hash</span>
+                                    <span class="font-mono text-[9px] text-slate-500 break-all select-all">SHA-256: 8e5a7b3c2a10d9e8f76a5b4c3d2e1f0a9b8c7d6e5f4a3b2c1d0e9f8a7b6c5d4e</span>
+                                </div>
+                                <div class="flex items-center gap-3">
+                                    <div class="w-14 h-14 border p-1 rounded bg-white flex items-center justify-center">
+                                        <svg class="w-full h-full text-slate-800" viewBox="0 0 100 100">
+                                            <rect x="0" y="0" width="30" height="30" fill="currentColor"/>
+                                            <rect x="5" y="5" width="20" height="20" fill="white"/>
+                                            <rect x="10" y="10" width="10" height="10" fill="currentColor"/>
+                                            <rect x="70" y="0" width="30" height="30" fill="currentColor"/>
+                                            <rect x="75" y="5" width="20" height="20" fill="white"/>
+                                            <rect x="80" y="10" width="10" height="10" fill="currentColor"/>
+                                            <rect x="0" y="70" width="30" height="30" fill="currentColor"/>
+                                            <rect x="5" y="75" width="20" height="20" fill="white"/>
+                                            <rect x="10" y="80" width="10" height="10" fill="currentColor"/>
+                                            <rect x="40" y="10" width="10" height="30" fill="currentColor"/>
+                                            <rect x="50" y="40" width="20" height="10" fill="currentColor"/>
+                                            <rect x="40" y="60" width="10" height="15" fill="currentColor"/>
+                                            <rect x="60" y="70" width="15" height="10" fill="currentColor"/>
+                                            <rect x="80" y="45" width="15" height="15" fill="currentColor"/>
+                                        </svg>
+                                    </div>
+                                    <div class="text-[9px] text-slate-400 max-w-[180px] leading-tight">
+                                        Scan QR code to verify this compliance audit log record directly against the immutable blockchain registry ledger.
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="text-right flex flex-col items-end">
+                                <span class="text-[8px] font-bold text-slate-400 uppercase tracking-widest block mb-2">Authority Executive Signature</span>
+                                <div class="font-serif italic text-base text-indigo-700 border-b border-slate-300 pb-1 px-4 leading-none">
+                                    CISO_SIG_VERIFIED
+                                </div>
+                                <span class="text-[9px] font-mono text-slate-400 mt-1">Aequitas Governance Board</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts configuration -->
+    <script>
+        function auditApp() {
+            return {
+                isLogged: false,
+                authSession: null,
+                loginUsername: '',
+                loginPassword: '',
+                loginRole: 'CISO',
+                showSignup: false,
+                
+                activeTab: 'dashboard',
+                currentStep: 1, // Governance Pipeline step indices
+                loading: null,
+                uploadSuccess: false,
+                biasData: null,
+                mitigationData: null,
+                explainData: null,
+                reportData: null,
+                darkMode: false,
+                
+                // Notifications
+                notifications: [],
+
+                // PDF report modal
+                showPdfModal: false,
+
+                // Dataset Library Selection
+                demoDatasetLibrary: [],
+                selectedDataset: null,
+                datasetProfile: null,
+                datasetPreview: null,
+                recommendations: [
+                    { text: "Remove Zip Code to prevent geographic correlation proxying.", applied: false, type: "remove_zip" },
+                    { text: "Rebalance Dataset representation via downsampling.", applied: false, type: "rebalance" },
+                    { text: "Apply Reweighing preprocessing weights to samples.", applied: false, type: "reweigh" },
+                    { text: "Enable Adversarial Debiasing network during training.", applied: false, type: "adversarial" }
+                ],
+
+                // Active Mitigations combinations selection checkboxes
+                activeMitigations: {
+                    reweighing: false,
+                    adversarial: false,
+                    constraints: false,
+                    sampling: false
+                },
+                customMitigationApplied: false,
+
+                // Risk Score Gauge
+                riskScore: 82,
+
+                // Dashboard stats
+                dashboardStats: null,
+                auditHistory: [],
+                approvalStatus: "Pending Review",
+
+                // AI assistant variables
+                chatInput: '',
+                chatHistory: [],
+                chatLoading: false,
+
+                // Monitoring metrics
+                monitoringData: {
+                    biasScore: 0.12,
+                    driftScore: 0.08,
+                    complianceScore: 92,
+                    accuracyScore: 0.91,
+                    predictionsPerSecond: 134,
+                    recentViolation: false
+                },
+                monitoringInterval: null,
+
+                // Chart.js Instances
+                representationChartInstance: null,
+                mitigationChartInstance: null,
+                tradeoffChartInstance: null,
+                explainChartInstance: null,
+                monitoringChartInstance: null,
+                monitoringSecondaryInstance: null,
+
+                roles: ['SOC Analyst', 'Compliance Officer', 'Data Scientist', 'CISO', 'Auditor', 'Admin'],
+
+                menuItems: [
+                    { id: 'dashboard', label: 'Executive Dashboard', icon: 'layout-dashboard' },
+                    { id: 'upload', label: 'Data Ingestion', icon: 'upload' },
+                    { id: 'analysis', label: 'Bias Analysis', icon: 'bar-chart-3' },
+                    { id: 'mitigation', label: 'Mitigation Lab', icon: 'zap' },
+                    { id: 'explainability', label: 'Explainability', icon: 'eye' },
+                    { id: 'monitoring', label: 'Monitoring', icon: 'activity' },
+                    { id: 'compliance', label: 'Compliance Center', icon: 'shield-check' },
+                    { id: 'report', label: 'Compliance Report', icon: 'file-text' }
+                ],
+
+                checklist: [
+                    { label: 'Data Privacy (GDPR Article 22)', status: 'Pass' },
+                    { label: 'Algorithmic Transparency', status: 'Pass' },
+                    { label: 'Fairness Metric Disclosure', status: 'Pass' },
+                    { label: 'Mitigation Documentation', status: 'Pass' },
+                    { label: 'Human-in-the-loop Protocol', status: 'Warning' }
+                ],
+
+                complianceFrameworks: [
+                    {
+                        id: "gdpr",
+                        name: "GDPR Article 22",
+                        status: "Compliant",
+                        progress: 100,
+                        desc: "Requires transparency and consent loops for fully automated decisions.",
+                        controls: ["Article 22 disclosure logs", "Opt-out registry triggers", "Audit log encryption"]
+                    },
+                    {
+                        id: "soc2",
+                        name: "SOC2 Trust Criteria",
+                        status: "Compliant",
+                        progress: 95,
+                        desc: "Requires strict data security, logical isolation and processing integrity.",
+                        controls: ["Encryption at rest (AES-256)", "PII masking algorithm checks", "SOC logging trails"]
+                    },
+                    {
+                        id: "nist",
+                        name: "NIST AI RMF 1.0",
+                        status: "Action Required",
+                        progress: 85,
+                        desc: "Requires complete documentation of testing and validation functions.",
+                        controls: ["Feature attributions map (SHAP)", "Pareto trade-off disclosure", "Risk threshold alerts"]
+                    },
+                    {
+                        id: "euai",
+                        name: "EU AI Act (High-Risk)",
+                        status: "Action Required",
+                        progress: 80,
+                        desc: "Imposes strict obligations on data quality, traceability, and human oversight.",
+                        controls: ["Protected columns analysis", "KS drift monitoring index", "Auditor board signoff override"]
+                    },
+                    {
+                        id: "iso27001",
+                        name: "ISO 27001 (A.8.2)",
+                        status: "Compliant",
+                        progress: 90,
+                        desc: "Covers classification of information assets and access governance.",
+                        controls: ["Role-based access locks", "PII redaction validation", "Authorized signature hashes"]
+                    }
+                ],
+
+                async init() {
+                    // Check if local token is set
+                    const savedSession = localStorage.getItem('authSession');
+                    if (savedSession) {
+                        this.authSession = JSON.parse(savedSession);
+                        this.isLogged = true;
+                        this.currentRole = this.authSession.role;
+                    }
+
+                    // Lucide Icons initialization
+                    lucide.createIcons();
+
+                    // Dark Mode local preference loading
+                    this.darkMode = localStorage.getItem('theme') === 'dark';
+                    if (this.darkMode) {
+                        document.documentElement.classList.add('dark');
+                    } else {
+                        document.documentElement.classList.remove('dark');
+                    }
+
+                    // Retrieve datasets from library
+                    await this.fetchDatasetsLibrary();
+
+                    if (this.isLogged) {
+                        // Retrieve dashboard baseline metadata
+                        await this.fetchDashboardData();
+                    }
+
+                    // Active tab navigation watcher
+                    this.$watch('activeTab', (val) => {
+                        this.$nextTick(() => {
+                            lucide.createIcons();
+                            
+                            // Re-render appropriate charts on tab switches
+                            if (val === 'analysis' && this.biasData) {
+                                this.renderRepresentationChart();
+                                this.renderScoreGauge();
+                            } else if (val === 'mitigation' && this.mitigationData) {
+                                this.renderMitigationChart();
+                                this.renderTradeoffChart();
+                            } else if (val === 'explainability' && this.explainData) {
+                                this.renderExplainChart();
+                            } else if (val === 'monitoring') {
+                                this.renderMonitoringCharts();
+                            }
+                        });
+                    });
+                },
+
+                // Authentication handlers
+                fastLogin(role) {
+                    this.loginUsername = `${role.toLowerCase().replace(' ', '')}@aequitas.ai`;
+                    this.loginPassword = 'password123';
+                    this.loginRole = role;
+                    this.submitLogin();
+                },
+
+                async submitLogin() {
+                    try {
+                        const res = await fetch("/api/auth/login", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ username: this.loginUsername, role: this.loginRole })
+                        });
+                        const data = await res.json();
+                        if (data.success) {
+                            this.authSession = data.user;
+                            this.isLogged = true;
+                            localStorage.setItem('authSession', JSON.stringify(data.user));
+                            await this.fetchDashboardData();
+                            this.setTab('dashboard');
+                        }
+                    } catch (err) {
+                        console.error("Login failure:", err);
+                    }
+                },
+
+                logout() {
+                    this.isLogged = false;
+                    this.authSession = null;
+                    localStorage.removeItem('authSession');
+                },
+
+                isTabAccessible(tabId) {
+                    // RBAC Integration: Lock views for specific roles
+                    if (!this.authSession) return false;
+                    const role = this.authSession.role;
+
+                    // Compliance Officer can't view raw Mitigation config, only reports and checklists
+                    if (role === 'Compliance Officer' && ['mitigation', 'explainability'].includes(tabId)) {
+                        return false;
+                    }
+                    // Data Scientist has limited compliance details
+                    if (role === 'Data Scientist' && ['compliance'].includes(tabId)) {
+                        return false;
+                    }
+                    return true;
+                },
+
+                // Dark mode toggle
+                toggleDarkMode() {
+                    this.darkMode = !this.darkMode;
+                    if (this.darkMode) {
+                        document.documentElement.classList.add('dark');
+                        localStorage.setItem('theme', 'dark');
+                    } else {
+                        document.documentElement.classList.remove('dark');
+                        localStorage.setItem('theme', 'light');
+                    }
+                    this.$nextTick(() => {
+                        this.refreshActiveCharts();
+                    });
+                },
+
+                // Simulated RBAC Focus Tips (Requirement 8)
+                getRoleFocusMessage() {
+                    if (!this.authSession) return '';
+                    const focusMap = {
+                        'SOC Analyst': 'Focused on active alert logs, live KS drift, and real-time query monitors.',
+                        'Compliance Officer': 'Focused on Legal audit checklists, GDPR Articles 22 overrides, and signing compliance certs.',
+                        'Data Scientist': 'Focused on attribution vector parameters, SHAP contributors, and debiasing neural outputs.',
+                        'CISO': 'Focused on aggregated risk scores posture, enterprise governance counts, and authority approval sign-offs.',
+                        'Auditor': 'Focusing on external compliance mapping, framework alignment thresholds, and certificate verification.',
+                        'Admin': 'Managing platform environments, role access locks, and database logs.'
+                    };
+                    return focusMap[this.authSession.role] || '';
+                },
+
+                handleRoleChange() {
+                    localStorage.setItem('authSession', JSON.stringify(this.authSession));
+                    this.refreshActiveCharts();
+                },
+
+                refreshActiveCharts() {
+                    if (this.activeTab === 'analysis' && this.biasData) {
+                        this.renderRepresentationChart();
+                        this.renderScoreGauge();
+                    } else if (this.activeTab === 'mitigation' && this.mitigationData) {
+                        this.renderMitigationChart();
+                        this.renderTradeoffChart();
+                    } else if (this.activeTab === 'explainability' && this.explainData) {
+                        this.renderExplainChart();
+                    } else if (this.activeTab === 'monitoring') {
+                        this.renderMonitoringCharts();
+                    }
+                },
+
+                // Set tab and ensure we clear background intervals
+                setTab(tabId) {
+                    this.activeTab = tabId;
+                    if (tabId !== 'monitoring' && this.monitoringInterval) {
+                        clearInterval(this.monitoringInterval);
+                        this.monitoringInterval = null;
+                    }
+                },
+
+                async fetchDatasetsLibrary() {
+                    try {
+                        const res = await fetch('/api/datasets');
+                        const data = await res.json();
+                        if (data.success) {
+                            this.demoDatasetLibrary = data.library;
+                        }
+                    } catch (err) {
+                        console.error("Dataset library fetch error:", err);
+                    }
+                },
+
+                // Load Demo Dataset Library values (Requirement 20)
+                loadLibraryDataset(item) {
+                    this.selectedDataset = item;
+                    this.datasetProfile = item.profile;
+                    this.datasetPreview = item.preview;
+                    this.uploadSuccess = true;
+                    
+                    // Update governance step
+                    this.currentStep = 2; // Moved to Bias Audit step
+
+                    // Prompt notify
+                    this.notifications.unshift({
+                        id: "not-" + Date.now(),
+                        type: "info",
+                        message: `✓ Ingested: Demo dataset "${item.name}" loaded successfully`,
+                        time: "Just now"
+                    });
+
+                    // Auto transition to bias analysis
+                    setTimeout(() => {
+                        this.setTab('analysis');
+                        this.handleAnalyze();
+                    }, 1200);
+                },
+
+                async fetchDashboardData() {
+                    try {
+                        const res = await fetch('/api/dashboard');
+                        const data = await res.json();
+                        if (data.success) {
+                            this.dashboardStats = data.stats;
+                            this.auditHistory = data.auditHistory;
+                            this.alerts = data.stats.activeAlerts;
+                            this.approvalStatus = data.stats.approvalStatus;
+                            this.notifications = data.stats.notifications;
+                        }
+                    } catch (err) {
+                        console.error("Dashboard fetch error:", err);
+                    }
+                },
+
+                // Audit Approval System handler (Requirement 16)
+                async approveAudit(status) {
+                    try {
+                        const res = await fetch("/api/audit/approve", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ status })
+                        });
+                        const data = await res.json();
+                        if (data.success) {
+                            this.approvalStatus = data.approvalStatus;
+                            this.currentStep = status === 'Approved' ? 6 : 5; // Step 6 if approved
+                            await this.fetchDashboardData();
+                        }
+                    } catch (err) {
+                        console.error("Audit approval error:", err);
+                    }
+                },
+
+                clearNotifications() {
+                    this.notifications = [];
+                },
+
+                async handleUpload() {
+                    this.loading = 'uploading';
+                    try {
+                        const res = await fetch('/api/upload', { method: 'POST' });
+                        const data = await res.json();
+                        if (data.success) {
+                            this.uploadSuccess = true;
+                            this.datasetProfile = data.profile;
+                            this.currentStep = 2; // Bias Audit step
+
+                            // Load a dummy preview table
+                            this.datasetPreview = {
+                                headers: ["ID", "Age", "Gender", "Income", "CreditHistory", "Approved"],
+                                rows: [
+                                    ["C-901", "35", "Male", "$85,000", "Good", "Yes"],
+                                    ["C-902", "42", "Female", "$92,000", "Good", "Yes"],
+                                    ["C-903", "28", "Female", "$34,000", "Fair", "No"],
+                                    ["C-904", "55", "Male", "$120,000", "Good", "Yes"],
+                                    ["C-905", "23", "Male", "$41,000", "Poor", "No"]
+                                ]
+                            };
+
+                            setTimeout(() => {
+                                this.setTab('analysis');
+                                this.handleAnalyze();
+                                this.loading = null;
+                            }, 1500);
+                        }
+                    } catch (err) {
+                        console.error(err);
+                        this.loading = null;
+                    }
+                },
+
+                async handleAnalyze() {
+                    this.loading = 'analyzing';
+                    try {
+                        const res = await fetch('/api/bias');
+                        const data = await res.json();
+                        this.biasData = data;
+                        this.riskScore = data.overallRiskScore;
+                        this.currentStep = 3; // Mitigation step
+
+                        this.$nextTick(() => {
+                            this.renderRepresentationChart();
+                            this.renderScoreGauge();
+                        });
+                    } catch (err) {
+                        console.error(err);
+                    } finally {
+                        this.loading = null;
+                    }
+                },
+
+                async handleMitigate() {
+                    this.loading = 'mitigating';
+                    try {
+                        const res = await fetch('/api/mitigate');
+                        const data = await res.json();
+                        this.mitigationData = data;
+                        this.riskScore = data.after.riskScore;
+                        this.customMitigationApplied = true;
+                        this.currentStep = 4; // Explainability step
+
+                        this.recommendations.forEach(r => r.applied = true);
+
+                        this.$nextTick(() => {
+                            this.renderMitigationChart();
+                            this.renderTradeoffChart();
+                        });
+                    } catch (err) {
+                        console.error(err);
+                    } finally {
+                        this.loading = null;
+                    }
+                },
+
+                async handleExplain() {
+                    this.loading = 'explaining';
+                    try {
+                        const res = await fetch('/api/explain');
+                        const data = await res.json();
+                        this.explainData = data;
+                        this.currentStep = 5; // Report generation step
+                        this.$nextTick(() => {
+                            this.renderExplainChart();
+                        });
+                    } catch (err) {
+                        console.error(err);
+                    } finally {
+                        this.loading = null;
+                    }
+                },
+
+                async handleReport() {
+                    this.loading = 'reporting';
+                    try {
+                        const res = await fetch('/api/report');
+                        const data = await res.json();
+                        this.reportData = data;
+                        // Move to pending review state unless already signed off
+                        if (this.approvalStatus !== 'Approved') {
+                            this.approvalStatus = 'Pending Review';
+                        }
+                    } catch (err) {
+                        console.error(err);
+                    } finally {
+                        this.loading = null;
+                    }
+                },
+
+                triggerPrint() {
+                    window.print();
+                },
+
+                triggerDownload(format) {
+                    alert(`Simulating "${format.toUpperCase()}" download of Aequitas compliance parameters. Payload packaged successfully.`);
+                },
+
+                triggerRawJsonDownload() {
+                    const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify({
+                        auditId: this.reportData?.auditId || "AUD-2026-98X4",
+                        timestamp: new Date().toISOString(),
+                        biasData: this.biasData,
+                        mitigationData: this.mitigationData,
+                        explainData: this.explainData,
+                        complianceScore: 92,
+                        approvalStatus: this.approvalStatus
+                    }, null, 2));
+                    const downloadAnchor = document.createElement('a');
+                    downloadAnchor.setAttribute("href", dataStr);
+                    downloadAnchor.setAttribute("download", `aequitas_audit_${this.reportData?.auditId || 'AUD-2026-98X4'}.json`);
+                    document.body.appendChild(downloadAnchor);
+                    downloadAnchor.click();
+                    downloadAnchor.remove();
+                },
+
+                applyRecommendation(rec) {
+                    rec.applied = true;
+                    this.activeMitigations.reweighing = true;
+                    this.activeMitigations.adversarial = true;
+                    this.setTab('mitigation');
+                    this.handleMitigate();
+                },
+
+                async submitChat(msgText) {
+                    if (!msgText || msgText.trim() === "") return;
+                    
+                    this.chatHistory.push({ sender: 'user', text: msgText });
+                    this.chatInput = '';
+                    this.chatLoading = true;
+                    this.scrollChatToBottom();
+
+                    try {
+                        const response = await fetch("/api/chat", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ message: msgText, history: this.chatHistory.slice(-6) })
+                        });
+                        const data = await response.json();
+                        this.chatHistory.push({ sender: 'bot', text: data.response });
+                    } catch (err) {
+                        console.error("Chat client error:", err);
+                        this.chatHistory.push({ sender: 'bot', text: "Apologies, the connection to Aequitas AI is temporarily offline. Please verify network access settings." });
+                    } finally {
+                        this.chatLoading = false;
+                        this.scrollChatToBottom();
+                    }
+                },
+
+                scrollChatToBottom() {
+                    this.$nextTick(() => {
+                        const container = document.getElementById("chat-messages-container");
+                        if (container) {
+                            container.scrollTop = container.scrollHeight;
+                        }
+                    });
+                },
+
+                renderRepresentationChart() {
+                    const ctx = document.getElementById('representationChart')?.getContext('2d');
+                    if (!ctx) return;
+
+                    const gridColor = this.darkMode ? '#334155' : '#f1f5f9';
+                    const labelColor = this.darkMode ? '#94a3b8' : '#64748b';
+
+                    if (this.representationChartInstance) {
+                        this.representationChartInstance.destroy();
+                    }
+
+                    this.representationChartInstance = new Chart(ctx, {
+                        type: 'bar',
+                        data: {
+                            labels: [this.biasData.groupA.name, this.biasData.groupB.name],
+                            datasets: [{
+                                data: [this.biasData.groupA.percentage, this.biasData.groupB.percentage],
+                                backgroundColor: ['#6366f1', '#f43f5e'],
+                                borderRadius: 8,
+                                barThickness: 50
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: { legend: { display: false } },
+                            scales: {
+                                y: { beginAtZero: true, grid: { color: gridColor }, ticks: { color: labelColor } },
+                                x: { grid: { display: false }, ticks: { color: labelColor } }
+                            }
+                        }
+                    });
+                },
+
+                renderScoreGauge() {
+                    const canvas = document.getElementById('scoreGauge');
+                    if (!canvas) return;
+                    const ctx = canvas.getContext('2d');
+                    const score = this.biasData.biasScore;
+                    const color = this.biasData.biasLevel === 'High' ? '#f43f5e' : '#10b981';
+                    const baseTrackColor = this.darkMode ? '#1e293b' : '#f1f5f9';
+                    
+                    ctx.clearRect(0, 0, 128, 128);
+                    ctx.beginPath();
+                    ctx.arc(64, 64, 58, 0, 2 * Math.PI);
+                    ctx.strokeStyle = baseTrackColor;
+                    ctx.lineWidth = 10;
+                    ctx.stroke();
+
+                    ctx.beginPath();
+                    ctx.arc(64, 64, 58, -Math.PI/2, (-Math.PI/2) + (2 * Math.PI * score));
+                    ctx.strokeStyle = color;
+                    ctx.lineWidth = 10;
+                    ctx.lineCap = 'round';
+                    ctx.stroke();
+                },
+
+                renderMitigationChart() {
+                    const ctx = document.getElementById('mitigationChart')?.getContext('2d');
+                    if (!ctx) return;
+
+                    const gridColor = this.darkMode ? '#334155' : '#f1f5f9';
+                    const labelColor = this.darkMode ? '#94a3b8' : '#64748b';
+
+                    if (this.mitigationChartInstance) {
+                        this.mitigationChartInstance.destroy();
+                    }
+
+                    this.mitigationChartInstance = new Chart(ctx, {
+                        type: 'bar',
+                        indexAxis: 'y',
+                        data: {
+                            labels: ['Pre-Mitigation', 'Post-Mitigation'],
+                            datasets: [{
+                                data: [this.mitigationData.before.biasScore * 100, this.mitigationData.after.biasScore * 100],
+                                backgroundColor: ['#94a3b8', '#10b981'],
+                                borderRadius: 6,
+                                barThickness: 30
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: { legend: { display: false } },
+                            scales: {
+                                x: { beginAtZero: true, grid: { color: gridColor }, ticks: { color: labelColor } },
+                                y: { grid: { display: false }, ticks: { color: labelColor } }
+                            }
+                        }
+                    });
+                },
+
+                renderTradeoffChart() {
+                    const ctx = document.getElementById('tradeoffChart')?.getContext('2d');
+                    if (!ctx) return;
+
+                    const gridColor = this.darkMode ? '#334155' : '#f1f5f9';
+                    const labelColor = this.darkMode ? '#94a3b8' : '#64748b';
+
+                    if (this.tradeoffChartInstance) {
+                        this.tradeoffChartInstance.destroy();
+                    }
+
+                    this.tradeoffChartInstance = new Chart(ctx, {
+                        type: 'line',
+                        data: {
+                            labels: ['Baseline', 'Reweighed', 'Adversary (T1)', 'Constraints (T2)', 'Optimum'],
+                            datasets: [
+                                {
+                                    label: 'Prediction Accuracy',
+                                    data: [0.95, 0.94, 0.92, 0.91, this.mitigationData.after.accuracy],
+                                    borderColor: '#6366f1',
+                                    tension: 0.35,
+                                    borderWidth: 3.5,
+                                    pointRadius: 4
+                                },
+                                {
+                                    label: 'Fairness Score',
+                                    data: [0.68, 0.75, 0.82, 0.88, this.mitigationData.after.fairnessScore],
+                                    borderColor: '#10b981',
+                                    tension: 0.35,
+                                    borderWidth: 3.5,
+                                    pointRadius: 4
+                                }
+                            ]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: { 
+                                legend: { 
+                                    position: 'top', 
+                                    labels: { boxWidth: 10, color: labelColor, font: { size: 10 } } 
+                                } 
+                            },
+                            scales: {
+                                x: { grid: { color: gridColor }, ticks: { color: labelColor } },
+                                y: { grid: { color: gridColor }, ticks: { color: labelColor } }
+                            }
+                        }
+                    });
+                },
+
+                renderExplainChart() {
+                    const ctx = document.getElementById('explainChart')?.getContext('2d');
+                    if (!ctx) return;
+
+                    const gridColor = this.darkMode ? '#334155' : '#f1f5f9';
+                    const labelColor = this.darkMode ? '#94a3b8' : '#64748b';
+
+                    if (this.explainChartInstance) {
+                        this.explainChartInstance.destroy();
+                    }
+
+                    this.explainChartInstance = new Chart(ctx, {
+                        type: 'bar',
+                        indexAxis: 'y',
+                        data: {
+                            labels: this.explainData.topFeatures.map(f => f.feature),
+                            datasets: [{
+                                data: this.explainData.topFeatures.map(f => f.impact * 100),
+                                backgroundColor: '#6366f1',
+                                borderRadius: 6,
+                                barThickness: 24
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: { legend: { display: false } },
+                            scales: {
+                                x: { beginAtZero: true, grid: { color: gridColor }, ticks: { color: labelColor } },
+                                y: { grid: { display: false }, ticks: { color: labelColor } }
+                            }
+                        }
+                    });
+                },
+
+                // Multiple charts rendering for Monitoring Tab (Requirement 5)
+                renderMonitoringCharts() {
+                    const ctx1 = document.getElementById('monitoringLiveChart')?.getContext('2d');
+                    const ctx2 = document.getElementById('monitoringSecondaryChart')?.getContext('2d');
+                    if (!ctx1 || !ctx2) return;
+
+                    const gridColor = this.darkMode ? '#334155' : '#f1f5f9';
+                    const labelColor = this.darkMode ? '#94a3b8' : '#64748b';
+
+                    const maxDataPoints = 12;
+                    const labels = Array.from({ length: maxDataPoints }, (_, i) => `${i*2}s ago`).reverse();
+                    const predictionStream = Array.from({ length: maxDataPoints }, () => Math.floor(Math.random() * 25) + 120);
+                    const driftStream = Array.from({ length: maxDataPoints }, () => parseFloat((Math.random() * 0.04 + 0.06).toFixed(3)));
+                    const biasStream = Array.from({ length: maxDataPoints }, () => parseFloat((Math.random() * 0.02 + 0.11).toFixed(3)));
+
+                    // 1st Chart
+                    if (this.monitoringChartInstance) this.monitoringChartInstance.destroy();
+                    this.monitoringChartInstance = new Chart(ctx1, {
+                        type: 'line',
+                        data: {
+                            labels: labels,
+                            datasets: [
+                                {
+                                    label: 'Prediction Volume (req/s)',
+                                    data: predictionStream,
+                                    borderColor: '#6366f1',
+                                    backgroundColor: 'rgba(99, 102, 241, 0.05)',
+                                    fill: true,
+                                    tension: 0.3,
+                                    yAxisID: 'y'
+                                },
+                                {
+                                    label: 'Feature Drift index (KS)',
+                                    data: driftStream,
+                                    borderColor: '#f59e0b',
+                                    tension: 0.3,
+                                    yAxisID: 'y1'
+                                }
+                            ]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            interaction: { mode: 'index', intersect: false },
+                            plugins: { legend: { position: 'top', labels: { color: labelColor } } },
+                            scales: {
+                                x: { grid: { color: gridColor }, ticks: { color: labelColor } },
+                                y: { type: 'linear', position: 'left', grid: { color: gridColor }, ticks: { color: labelColor } },
+                                y1: { type: 'linear', position: 'right', grid: { display: false }, ticks: { color: labelColor } }
+                            }
+                        }
+                    });
+
+                    // 2nd Chart (Bias trend)
+                    if (this.monitoringSecondaryInstance) this.monitoringSecondaryInstance.destroy();
+                    this.monitoringSecondaryInstance = new Chart(ctx2, {
+                        type: 'line',
+                        data: {
+                            labels: labels,
+                            datasets: [
+                                {
+                                    label: 'Bias Index Trend',
+                                    data: biasStream,
+                                    borderColor: '#f43f5e',
+                                    backgroundColor: 'rgba(244, 63, 94, 0.05)',
+                                    fill: true,
+                                    tension: 0.3
+                                }
+                            ]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: { legend: { position: 'top', labels: { color: labelColor } } },
+                            scales: {
+                                x: { grid: { color: gridColor }, ticks: { color: labelColor } },
+                                y: { grid: { color: gridColor }, ticks: { color: labelColor }, min: 0, max: 0.5 }
+                            }
+                        }
+                    });
+
+                    if (this.monitoringInterval) clearInterval(this.monitoringInterval);
+                    this.monitoringInterval = setInterval(async () => {
+                        try {
+                            const res = await fetch("/api/monitoring");
+                            const mData = await res.json();
+                            this.monitoringData = mData.metrics;
+
+                            if (this.monitoringChartInstance && this.monitoringSecondaryInstance) {
+                                // Update 1st chart
+                                this.monitoringChartInstance.data.datasets[0].data.push(mData.metrics.predictionsPerSecond);
+                                this.monitoringChartInstance.data.datasets[0].data.shift();
+
+                                this.monitoringChartInstance.data.datasets[1].data.push(mData.metrics.driftScore + (Math.random()*0.02 - 0.01));
+                                this.monitoringChartInstance.data.datasets[1].data.shift();
+                                this.monitoringChartInstance.update('none');
+
+                                // Update 2nd chart
+                                this.monitoringSecondaryInstance.data.datasets[0].data.push(mData.metrics.biasScore + (Math.random()*0.01 - 0.005));
+                                this.monitoringSecondaryInstance.data.datasets[0].data.shift();
+                                this.monitoringSecondaryInstance.update('none');
+                            }
+                        } catch (err) {
+                            console.error("Stream update error:", err);
+                        }
+                    }, 2000);
+                }
+            }
+        }
+    </script>
+</body>
+</html>
